@@ -14,6 +14,13 @@
 #define MASS_P4 3
 
 #define MAX_BELT_SIZE 1000
+#define FTOK_PATH "."
+
+enum SemIndex {
+    SEM_MUTEX=0,
+    SEM_MAG_SPACE=1,
+    SEM_COUNT =2
+};
 
 typedef struct {
     int station_id;
