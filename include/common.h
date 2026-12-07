@@ -15,6 +15,8 @@
 
 #define MAX_BELT_SIZE 1000
 #define FTOK_PATH "."
+#define PROJ_ID_SHM 10
+#define PROJ_ID_SEM 20
 
 enum SemIndex {
     SEM_MUTEX=0,
