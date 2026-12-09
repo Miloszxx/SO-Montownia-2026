@@ -65,3 +65,9 @@ vcpkg_installed/
 # test output & cache
 Testing/
 .cache/
+################
+main
+dyrektor
+dostawca
+pracownik
+kierowca
