@@ -37,7 +37,15 @@ int detach_shared_memory(FactoryState* state){
     int detach = shmdt(state);
     if (detach == -1){
         perror("shmdt");
-        return;
     }
+    return detach;
+}
+
+int remove_shared_memory(int shmid){
+    int result = shmctl(shmid, IPC_RMID, NULL);
+    if(result==-1){
+        perror("shmctl");
+    }
+    return result;
 }
 
