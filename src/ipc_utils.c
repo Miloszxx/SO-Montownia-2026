@@ -23,3 +23,21 @@ int create_shared_memory(key_t key){
 
 }
 
+FactoryState* attach_shared_memory(int shmid){
+    FactoryState* state = shmat(shmid, NULL, 0);
+    if (state == ((void *)-1)){
+        perror("shmat");
+        return NULL;
+    }
+    return state;
+
+}
+
+int detach_shared_memory(FactoryState* state){
+    int detach = shmdt(state);
+    if (detach == -1){
+        perror("shmdt");
+        return;
+    }
+}
+
