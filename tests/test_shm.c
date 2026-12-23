@@ -6,5 +6,14 @@ int main(){
     if(key==-1){
         return EXIT_FAILURE;
     }
+
+    int shmid = create_shared_memory(key);
+    if (shmid==-1){
+        return EXIT_FAILURE;
+    }
+
+    if (remove_shared_memory(shmid) == -1 ){
+        return EXIT_FAILURE;
+    }
     return EXIT_SUCCESS;
 }
