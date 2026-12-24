@@ -24,9 +24,9 @@
 #define PROJ_ID_SEM 20
 
 enum SemIndex {
-    SEM_MUTEX=0,
-    SEM_MAG_SPACE=1,
-    SEM_COUNT =2
+    SEM_MUTEX,
+    SEM_MAG_SPACE,
+    SEM_COUNT
 };
 
 typedef struct {

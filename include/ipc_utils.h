@@ -2,14 +2,15 @@
 #define IPC_UTILS_H
 #include <sys/ipc.h>
 #include <sys/shm.h>
+#include <sys/sem.h>
+
 #include "common.h"
 
 key_t generate_key(int proj_id);
-
 int create_shared_memory(key_t key);
-
-int detach_shared_memory(FactoryState* state);
-
+int detach_shared_memory(FactoryState *state);
 int remove_shared_memory(int shmid);
-FactoryState* attach_shared_memory(int shmid);
+FactoryState *attach_shared_memory(int shmid);
+int create_semaphores(key_t key);
+
 #endif
