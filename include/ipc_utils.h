@@ -13,5 +13,7 @@ int remove_shared_memory(int shmid);
 FactoryState *attach_shared_memory(int shmid);
 int create_semaphores(key_t key);
 int set_semaphore_value(int semid, int semnum, int value);
+int semaphore_operation(int semid, unsigned short semnum, short operation);
+int remove_semaphores(int semid);
 
 #endif

@@ -104,3 +104,7 @@ int semaphore_operation(int semid, unsigned short semnum, short operation)
     }
     return result;
 }
+
+int remove_semaphores(int semid){
+    
+}
