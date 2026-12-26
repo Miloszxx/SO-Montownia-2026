@@ -4,68 +4,103 @@
 #include "common.h"
 #include <sys/shm.h>
 
-union semun {int val; struct semid_ds* buf; unsigned short * array; struct seminfo * __buf;};
+union semun
+{
+    int val;
+    struct semid_ds *buf;
+    unsigned short *array;
+    struct seminfo *__buf;
+};
 
-int set_semaphore_value(int semid, int semnum, int value){
+int set_semaphore_value(int semid, int semnum, int value)
+{
     union semun arg;
-    arg.val=value;
+    arg.val = value;
     int result = semctl(semid, semnum, SETVAL, arg);
-    if (result==-1){
+    if (result == -1)
+    {
         perror("semctl");
     }
     return result;
 }
 
-key_t generate_key(int proj_id){
+key_t generate_key(int proj_id)
+{
     key_t key = ftok(FTOK_PATH, proj_id);
-    if (key== -1){
+    if (key == -1)
+    {
         perror("ftok");
-
     }
     return key;
 }
 
-int create_shared_memory(key_t key){
+int create_shared_memory(key_t key)
+{
     size_t size = sizeof(FactoryState);
     int shmid = shmget(key, size, IPC_CREAT | IPC_EXCL | IPC_PERMS);
-    if (shmid == -1){
+    if (shmid == -1)
+    {
         perror("shmget");
     }
     return shmid;
-
 }
 
-FactoryState* attach_shared_memory(int shmid){
-    FactoryState* state = shmat(shmid, NULL, 0);
-    if (state == ((void *)-1)){
+FactoryState *attach_shared_memory(int shmid)
+{
+    FactoryState *state = shmat(shmid, NULL, 0);
+    if (state == ((void *)-1))
+    {
         perror("shmat");
         return NULL;
     }
     return state;
-
 }
 
-int detach_shared_memory(FactoryState* state){
+int detach_shared_memory(FactoryState *state)
+{
     int detach = shmdt(state);
-    if (detach == -1){
+    if (detach == -1)
+    {
         perror("shmdt");
     }
     return detach;
 }
 
-int remove_shared_memory(int shmid){
+int remove_shared_memory(int shmid)
+{
     int result = shmctl(shmid, IPC_RMID, NULL);
-    if(result==-1){
+    if (result == -1)
+    {
         perror("shmctl");
     }
     return result;
 }
 
-int create_semaphores(key_t key){
+int create_semaphores(key_t key)
+{
     int semid = semget(key, SEM_COUNT, IPC_CREAT | IPC_EXCL | IPC_PERMS);
-    if(semid==-1){
+    if (semid == -1)
+    {
         perror("semget");
         return -1;
     }
     return semid;
+}
+
+int semaphore_operation(int semid, unsigned short semnum, short operation)
+{
+    struct sembuf op;
+    op.sem_num = semnum;
+    op.sem_op = operation;
+    op.sem_flg = 0;
+
+    int result;
+    do
+    {
+        result = semop(semid, &op, 1);
+    } while (result == -1 && errno == EINTR);
+    if (result==-1){
+        perror("semop");
+    }
+    return result;
 }
