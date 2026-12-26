@@ -4,6 +4,18 @@
 #include "common.h"
 #include <sys/shm.h>
 
+union semun {int val; struct semid_ds* buf; unsigned short * array; struct seminfo * __buf;};
+
+int set_semaphore_value(int semid, int semnum, int value){
+    union semun arg;
+    arg.val=value;
+    int result = semctl(semid, semnum, SETVAL, arg);
+    if (result==-1){
+        perror("semctl");
+    }
+    return result;
+}
+
 key_t generate_key(int proj_id){
     key_t key = ftok(FTOK_PATH, proj_id);
     if (key== -1){
@@ -49,3 +61,11 @@ int remove_shared_memory(int shmid){
     return result;
 }
 
+int create_semaphores(key_t key){
+    int semid = semget(key, SEM_COUNT, IPC_CREAT | IPC_EXCL | IPC_PERMS);
+    if(semid==-1){
+        perror("semget");
+        return -1;
+    }
+    return semid;
+}
