@@ -2,8 +2,9 @@
 #include <stdlib.h>
 #include <errno.h>
 #include <limits.h>
-#include <common.h>
 #include <sys/resource.h>
+#include "common.h"
+#include "ipc_utils.h"
 
 int parse_positive_int(const char *text, const char *name)
 {
@@ -81,7 +82,54 @@ int main(int argc, char *argv[])
         return EXIT_FAILURE;
     }
 
+    key_t key = generate_key(PROJ_ID_SHM);
+    if (key == -1)
+    {
+        return EXIT_FAILURE;
+    }
 
+    int shmid = create_shared_memory(key);
+    if (shmid == -1)
+    {
+        return EXIT_FAILURE;
+    }
+
+    FactoryState *state = attach_shared_memory(shmid);
+    if (state == NULL)
+    {
+        if (remove_shared_memory(shmid) == -1)
+        {
+            return EXIT_FAILURE;
+        }
+        return EXIT_FAILURE;
+    }
+
+    state->cap_P = P;
+    state->belt_K = K;
+    state->belt_M = M;
+    state->truck_L = L;
+    state->trucks_N = N;
+
+    printf("=== MONTOWNIA ===\n");
+    printf("Pojemnosc magazynu: %d\n", state->cap_P);
+    printf("Pojemnosc tasmy: %d sztuk\n", state->belt_K);
+    printf("Udzwig tasmy: %d\n", state->belt_M);
+    printf("Ladownosc ciezarowki: %d\n", state->truck_L);
+    printf("Liczba ciezarowek: %d\n", state->trucks_N);
+
+    if (detach_shared_memory(state) == -1)
+    {
+        if (remove_shared_memory(shmid) == -1)
+        {
+            return EXIT_FAILURE;
+        }
+        return EXIT_FAILURE;
+    }
+
+    if (remove_shared_memory(shmid) == -1)
+    {
+        return EXIT_FAILURE;
+    }
 
     return EXIT_SUCCESS;
 }
