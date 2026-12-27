@@ -1,7 +1,12 @@
 CC = gcc
 CFLAGS = -Wall -Wextra -pedantic -std=c11 -D_POSIX_C_SOURCE=200809L -Iinclude
 
-all: test_shm test_sem
+all: main test_shm test_sem
+main: main.o ipc_utils.o warehouse.o
+	$(CC) main.o ipc_utils.o warehouse.o -o main
+
+main.o: src/main.c include/common.h
+	$(CC) $(CFLAGS) -c src/main.c -o main.o
 
 test_shm: test_shm.o ipc_utils.o warehouse.o
 	$(CC) test_shm.o ipc_utils.o warehouse.o -o test_shm
