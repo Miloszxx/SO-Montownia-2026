@@ -25,6 +25,24 @@ int parse_positive_int(const char *text, const char *name)
     return value;
 }
 
+int cleanup_resources(int semid, int shmid, FactoryState *state)
+{
+    int result = 0;
+    if (remove_semaphores(semid) == -1)
+    {
+        result = -1;
+    }
+    if (detach_shared_memory(state) == -1)
+    {
+        result = -1;
+    }
+    if (remove_shared_memory(shmid) == -1)
+    {
+        result = -1;
+    }
+    return result;
+}
+
 int main(int argc, char *argv[])
 {
     if (argc != 6)
@@ -82,13 +100,19 @@ int main(int argc, char *argv[])
         return EXIT_FAILURE;
     }
 
-    key_t key = generate_key(PROJ_ID_SHM);
-    if (key == -1)
+    key_t shm_key = generate_key(PROJ_ID_SHM);
+    if (shm_key == -1)
     {
         return EXIT_FAILURE;
     }
 
-    int shmid = create_shared_memory(key);
+    key_t sem_key = generate_key(PROJ_ID_SEM);
+    if (sem_key == -1)
+    {
+        return EXIT_FAILURE;
+    }
+
+    int shmid = create_shared_memory(shm_key);
     if (shmid == -1)
     {
         return EXIT_FAILURE;
@@ -97,10 +121,7 @@ int main(int argc, char *argv[])
     FactoryState *state = attach_shared_memory(shmid);
     if (state == NULL)
     {
-        if (remove_shared_memory(shmid) == -1)
-        {
-            return EXIT_FAILURE;
-        }
+        remove_shared_memory(shmid);
         return EXIT_FAILURE;
     }
 
@@ -110,6 +131,23 @@ int main(int argc, char *argv[])
     state->truck_L = L;
     state->trucks_N = N;
 
+    int semid = create_semaphores(sem_key);
+    if (semid == -1)
+    {
+        detach_shared_memory(state);
+        remove_shared_memory(shmid);
+        return EXIT_FAILURE;
+    }
+
+    // ustawianie wartosci semaforu
+    int set_sem_mutex = set_semaphore_value(semid, SEM_MUTEX, 1);
+    int set_sem_mag_space = set_semaphore_value(semid, SEM_MAG_SPACE, P);
+    if (set_sem_mutex == -1 || set_sem_mag_space == -1)
+    {
+        cleanup_resources(semid, shmid, state);
+        return EXIT_FAILURE;
+    }
+
     printf("=== MONTOWNIA ===\n");
     printf("Pojemnosc magazynu: %d\n", state->cap_P);
     printf("Pojemnosc tasmy: %d sztuk\n", state->belt_K);
@@ -117,16 +155,7 @@ int main(int argc, char *argv[])
     printf("Ladownosc ciezarowki: %d\n", state->truck_L);
     printf("Liczba ciezarowek: %d\n", state->trucks_N);
 
-    if (detach_shared_memory(state) == -1)
-    {
-        if (remove_shared_memory(shmid) == -1)
-        {
-            return EXIT_FAILURE;
-        }
-        return EXIT_FAILURE;
-    }
-
-    if (remove_shared_memory(shmid) == -1)
+    if (cleanup_resources(semid, shmid, state) == -1)
     {
         return EXIT_FAILURE;
     }
