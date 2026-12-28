@@ -228,30 +228,6 @@ int main(int argc, char *argv[])
         result = EXIT_FAILURE;
     }
 
-    // Oczekiwanie na wszystkich utworzonych dostawcow
-    for (int i = 0; i < suppliers_created; i++)
-    {
-        int status;
-        pid_t wait_result;
-
-        do
-        {
-            wait_result = waitpid(suppliers[i], &status, 0);
-        } while (wait_result == -1 && errno == EINTR);
-
-        if (wait_result == -1)
-        {
-            perror("waitpid");
-            result = EXIT_FAILURE;
-            continue;
-        }
-
-        if (!WIFEXITED(status) || WEXITSTATUS(status) != EXIT_SUCCESS)
-        {
-            fprintf(stderr, "Blad: dostawca P%d zakonczyl prace niepoprawnie.\n", i + 1);
-            result = EXIT_FAILURE;
-        }
-    }
     // Uruchamianie pracownikow S1 i S2
     pid_t workers[WORKER_COUNT];
     int workers_created = 0;
@@ -284,6 +260,31 @@ int main(int argc, char *argv[])
 
             workers[i] = pid;
             workers_created++;
+        }
+    }
+
+    // Oczekiwanie na wszystkich utworzonych dostawcow
+    for (int i = 0; i < suppliers_created; i++)
+    {
+        int status;
+        pid_t wait_result;
+
+        do
+        {
+            wait_result = waitpid(suppliers[i], &status, 0);
+        } while (wait_result == -1 && errno == EINTR);
+
+        if (wait_result == -1)
+        {
+            perror("waitpid");
+            result = EXIT_FAILURE;
+            continue;
+        }
+
+        if (!WIFEXITED(status) || WEXITSTATUS(status) != EXIT_SUCCESS)
+        {
+            fprintf(stderr, "Blad: dostawca P%d zakonczyl prace niepoprawnie.\n", i + 1);
+            result = EXIT_FAILURE;
         }
     }
 
