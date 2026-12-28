@@ -5,6 +5,9 @@
 #include <sys/resource.h>
 #include "common.h"
 #include "ipc_utils.h"
+#include <unistd.h>
+#include <sys/types.h>
+#include <sys/wait.h>
 
 int parse_positive_int(const char *text, const char *name)
 {
@@ -154,6 +157,40 @@ int main(int argc, char *argv[])
     printf("Udzwig tasmy: %d\n", state->belt_M);
     printf("Ladownosc ciezarowki: %d\n", state->truck_L);
     printf("Liczba ciezarowek: %d\n", state->trucks_N);
+
+    pid_t dostawcaF=fork();
+    if (dostawcaF == -1){
+        perror("fork");
+        cleanup_resources(semid, shmid, state);
+        return EXIT_FAILURE;
+    }
+    if (dostawcaF==0){
+        execl("./dostawca", "dostawca", (char*)NULL);
+        perror("execl");
+        _exit(EXIT_FAILURE);
+    }
+
+    int status;
+    pid_t wait_result;
+
+    do
+    {
+        wait_result = waitpid(dostawcaF, &status, 0);
+    } while (wait_result == -1 && errno == EINTR);
+
+    if (wait_result == -1)
+    {
+        perror("waitpid");
+        cleanup_resources(semid, shmid, state);
+        return EXIT_FAILURE;
+    }
+
+    if (!WIFEXITED(status) || WEXITSTATUS(status) != EXIT_SUCCESS)
+    {
+        fprintf(stderr, "Blad: dostawca zakonczyl prace niepoprawnie.\n");
+        cleanup_resources(semid, shmid, state);
+        return EXIT_FAILURE;
+    }
 
     if (cleanup_resources(semid, shmid, state) == -1)
     {
