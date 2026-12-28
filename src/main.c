@@ -56,7 +56,7 @@ int cleanup_resources(int semid, int shmid, FactoryState *state)
 
 int main(int argc, char *argv[])
 {
-    // Walidacja argumentow
+
     if (argc != 6)
     {
         fprintf(stderr, "Uzycie: %s <P> <K> <M> <L> <N>\n", argv[0]);
@@ -100,7 +100,6 @@ int main(int argc, char *argv[])
         return EXIT_FAILURE;
     }
 
-    // Sprawdzenie limitu procesow uzytkownika
     struct rlimit limit;
 
     if (getrlimit(RLIMIT_NPROC, &limit) == -1)
@@ -116,7 +115,6 @@ int main(int argc, char *argv[])
         return EXIT_FAILURE;
     }
 
-    // Generowanie kluczy IPC
     key_t shm_key = generate_key(PROJ_ID_SHM);
     if (shm_key == -1)
     {
@@ -129,7 +127,6 @@ int main(int argc, char *argv[])
         return EXIT_FAILURE;
     }
 
-    // Tworzenie pamieci dzielonej
     int shmid = create_shared_memory(shm_key);
     if (shmid == -1)
     {
@@ -143,14 +140,12 @@ int main(int argc, char *argv[])
         return EXIT_FAILURE;
     }
 
-    // Inicjalizacja parametrow montowni
     state->cap_P = P;
     state->belt_K = K;
     state->belt_M = M;
     state->truck_L = L;
     state->trucks_N = N;
 
-    // Tworzenie semaforow
     int semid = create_semaphores(sem_key);
     if (semid == -1)
     {
@@ -159,7 +154,6 @@ int main(int argc, char *argv[])
         return EXIT_FAILURE;
     }
 
-    // Inicjalizacja semaforow
     int set_sem_mutex = set_semaphore_value(semid, SEM_MUTEX, 1);
     int set_sem_mag_space = set_semaphore_value(semid, SEM_MAG_SPACE, P);
 
@@ -183,7 +177,6 @@ int main(int argc, char *argv[])
         return EXIT_FAILURE;
     }
 
-    // Przygotowanie argumentow dla dostawcow
     pid_t suppliers[SUPPLIER_COUNT];
     int suppliers_created = 0;
 
@@ -193,7 +186,6 @@ int main(int argc, char *argv[])
     snprintf(shmid_str, sizeof(shmid_str), "%d", shmid);
     snprintf(semid_str, sizeof(semid_str), "%d", semid);
 
-    // Uruchamianie dostawcow P1, P2, P3, P4
     for (int i = 0; i < SUPPLIER_COUNT; i++)
     {
         pid_t pid = fork();
@@ -228,7 +220,6 @@ int main(int argc, char *argv[])
         result = EXIT_FAILURE;
     }
 
-    // Uruchamianie pracownikow S1 i S2
     pid_t workers[WORKER_COUNT];
     int workers_created = 0;
 
@@ -263,7 +254,6 @@ int main(int argc, char *argv[])
         }
     }
 
-    // Oczekiwanie na wszystkich utworzonych dostawcow
     for (int i = 0; i < suppliers_created; i++)
     {
         int status;
@@ -288,7 +278,6 @@ int main(int argc, char *argv[])
         }
     }
 
-    // Zakonczono wszystkie dostawy
     if (semaphore_operation(semid, SEM_MUTEX, -1) == -1)
     {
         result = EXIT_FAILURE;
@@ -327,7 +316,6 @@ int main(int argc, char *argv[])
         }
     }
 
-    // Oczekiwanie na pracownikow
     for (int i = 0; i < workers_created; i++)
     {
         int status;
@@ -352,7 +340,6 @@ int main(int argc, char *argv[])
         }
     }
 
-    // Wyswietlenie koncowego stanu magazynu
     printf("\n=== STAN MAGAZYNU ===\n");
     printf("P1: %d sztuk\n", state->count_p1);
     printf("P2: %d sztuk\n", state->count_p2);
@@ -360,7 +347,6 @@ int main(int argc, char *argv[])
     printf("P4: %d sztuk\n", state->count_p4);
     printf("Zajetosc: %d/%d\n", state->mag_used_units, state->cap_P);
 
-    // Sprzatanie zasobow IPC
     if (cleanup_resources(semid, shmid, state) == -1)
     {
         return EXIT_FAILURE;
