@@ -36,7 +36,7 @@ int main(int argc, char *argv[])
     printf("Pracownik S%d | PID: %ld | Rozpoczecie pracy\n",
            station_id, (long)getpid());
 
-        int ready_sem = (station_id == 1) ? SEM_S1_READY : SEM_S2_READY;
+    int ready_sem = (station_id == 1) ? SEM_S1_READY : SEM_S2_READY;
 
     bool *waiting = (station_id == 1)
                         ? &state->s1_waiting
@@ -67,9 +67,20 @@ int main(int argc, char *argv[])
             if (semaphore_operation(semid, SEM_MUTEX, +1) == -1)
             {
                 result = EXIT_FAILURE;
+                break;
             }
 
-            break;
+            if (result == EXIT_FAILURE)
+            {
+                break;
+            }
+
+            sleep(2);
+
+            printf("Pracownik S%d: zmontowano produkt o masie %d.\n",
+                   station_id, mass);
+
+            continue;
         }
 
         if (state->deliveries_finished)
