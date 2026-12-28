@@ -288,6 +288,45 @@ int main(int argc, char *argv[])
         }
     }
 
+    // Zakonczono wszystkie dostawy
+    if (semaphore_operation(semid, SEM_MUTEX, -1) == -1)
+    {
+        result = EXIT_FAILURE;
+    }
+    else
+    {
+        state->deliveries_finished = true;
+
+        if (state->s1_waiting)
+        {
+            if (semaphore_operation(semid, SEM_S1_READY, +1) == -1)
+            {
+                result = EXIT_FAILURE;
+            }
+            else
+            {
+                state->s1_waiting = false;
+            }
+        }
+
+        if (state->s2_waiting)
+        {
+            if (semaphore_operation(semid, SEM_S2_READY, +1) == -1)
+            {
+                result = EXIT_FAILURE;
+            }
+            else
+            {
+                state->s2_waiting = false;
+            }
+        }
+
+        if (semaphore_operation(semid, SEM_MUTEX, +1) == -1)
+        {
+            result = EXIT_FAILURE;
+        }
+    }
+
     // Oczekiwanie na pracownikow
     for (int i = 0; i < workers_created; i++)
     {

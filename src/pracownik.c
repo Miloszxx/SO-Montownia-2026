@@ -36,40 +36,71 @@ int main(int argc, char *argv[])
     printf("Pracownik S%d | PID: %ld | Rozpoczecie pracy\n",
            station_id, (long)getpid());
 
-    if (semaphore_operation(semid, SEM_MUTEX, -1) == -1)
-    {
-        detach_shared_memory(state);
-        return EXIT_FAILURE;
-    }
+        int ready_sem = (station_id == 1) ? SEM_S1_READY : SEM_S2_READY;
 
-    int mass = take_components(state, station_id);
+    bool *waiting = (station_id == 1)
+                        ? &state->s1_waiting
+                        : &state->s2_waiting;
+
     int result = EXIT_SUCCESS;
 
-    if (mass > 0)
+    while (1)
     {
-        if (semaphore_operation(semid, SEM_MAG_SPACE, mass) == -1)
+        if (semaphore_operation(semid, SEM_MUTEX, -1) == -1)
         {
             result = EXIT_FAILURE;
+            break;
         }
 
-        printf("Pracownik S%d: pobrano podzespoly o masie %d. Zajetosc magazynu: %d/%d\n",
-               station_id, mass, state->mag_used_units, state->cap_P);
-    }
-    else
-    {
-        printf("Pracownik S%d: brak wymaganych podzespolow.\n", station_id);
-    }
+        int mass = take_components(state, station_id);
 
-    if (semaphore_operation(semid, SEM_MUTEX, +1) == -1)
-    {
-        detach_shared_memory(state);
-        return EXIT_FAILURE;
-    }
+        if (mass > 0)
+        {
+            if (semaphore_operation(semid, SEM_MAG_SPACE, mass) == -1)
+            {
+                result = EXIT_FAILURE;
+            }
 
-    if (result == EXIT_FAILURE)
-    {
-        detach_shared_memory(state);
-        return EXIT_FAILURE;
+            printf("Pracownik S%d: pobrano podzespoly o masie %d. Zajetosc: %d/%d\n",
+                   station_id, mass, state->mag_used_units, state->cap_P);
+
+            if (semaphore_operation(semid, SEM_MUTEX, +1) == -1)
+            {
+                result = EXIT_FAILURE;
+            }
+
+            break;
+        }
+
+        if (state->deliveries_finished)
+        {
+            printf("Pracownik S%d: koniec dostaw i brak kompletu czesci.\n",
+                   station_id);
+
+            if (semaphore_operation(semid, SEM_MUTEX, +1) == -1)
+            {
+                result = EXIT_FAILURE;
+            }
+
+            break;
+        }
+
+        *waiting = true;
+
+        printf("Pracownik S%d: oczekiwanie na podzespoly.\n",
+               station_id);
+
+        if (semaphore_operation(semid, SEM_MUTEX, +1) == -1)
+        {
+            result = EXIT_FAILURE;
+            break;
+        }
+
+        if (semaphore_operation(semid, ready_sem, -1) == -1)
+        {
+            result = EXIT_FAILURE;
+            break;
+        }
     }
 
     if (detach_shared_memory(state) == -1)
@@ -77,5 +108,5 @@ int main(int argc, char *argv[])
         return EXIT_FAILURE;
     }
 
-    return EXIT_SUCCESS;
+    return result;
 }

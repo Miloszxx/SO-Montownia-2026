@@ -7,15 +7,14 @@
 
 #define IPC_PERMS 0600
 
-
 #define MASS_P1 1
 #define MASS_P2 2
 #define MASS_P3 3
 #define MASS_P4 3
 
-//masa gotowych produktow z stanowisk
+// masa gotowych produktow z stanowisk
 #define MASS_S1 (MASS_P1 + MASS_P2 + MASS_P3)
-#define MASS_S2 (MASS_P2 + MASS_P3+MASS_P4)
+#define MASS_S2 (MASS_P2 + MASS_P3 + MASS_P4)
 
 #define SUPPLIER_COUNT 4
 #define WORKER_COUNT 2
@@ -34,12 +33,14 @@ enum SemIndex
     SEM_COUNT
 };
 
-typedef struct {
+typedef struct
+{
     int station_id;
     int mass;
 } BeltItem;
 
-typedef struct {
+typedef struct
+{
     int cap_P;
     int belt_K;
     int belt_M;
@@ -59,13 +60,16 @@ typedef struct {
     int belt_head;
     int belt_tail;
 
-    bool stop_warehouse;     
-    bool stop_s1;        
-    bool stop_s2;      
+    bool stop_warehouse;
+    bool stop_s1;
+    bool stop_s2;
     bool force_truck_leave;
-    int total_produced;      
+
+    bool s1_waiting;
+    bool s2_waiting;
+    bool deliveries_finished;
+
+    int total_produced;
 } FactoryState;
-
-
 
 #endif

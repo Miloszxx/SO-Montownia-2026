@@ -86,7 +86,7 @@ int main(int argc, char *argv[])
     (*part_count)++;
     state->mag_used_units = calculate_warehouse_usage(state);
     printf("Dostawca P%d: dostarczono 1 sztuke. Zajetosc magazynu: %d/%d\n",
-       part_type, state->mag_used_units, state->cap_P);
+           part_type, state->mag_used_units, state->cap_P);
 
     if (semaphore_operation(semid, SEM_MUTEX, +1) == -1)
     {
