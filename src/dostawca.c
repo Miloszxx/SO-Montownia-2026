@@ -1,10 +1,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
-#include "ipc_utils.h"
 #include <errno.h>
 #include <limits.h>
+#include "ipc_utils.h"
 #include "warehouse.h"
+#include <time.h>
 
 int main(int argc, char *argv[])
 {
@@ -70,34 +71,90 @@ int main(int argc, char *argv[])
         return EXIT_FAILURE;
     }
 
-    if (semaphore_operation(semid, SEM_MAG_SPACE, -part_mass) == -1)
+    srand((unsigned int)time(NULL) ^ (unsigned int)getpid());
+
+    int result = EXIT_SUCCESS;
+
+    for (int i = 0; i < DELIVERY_COUNT; i++)
     {
-        detach_shared_memory(state);
-        return EXIT_FAILURE;
+        int delay = rand() % MAX_DELIVERY_DELAY + 1;
+
+        printf("Dostawca P%d: kolejna dostawa za %d s.\n",
+               part_type, delay);
+
+        sleep(delay);
+
+        // Rezerwacja miejsca w magazynie
+        if (semaphore_operation(semid, SEM_MAG_SPACE, -part_mass) == -1)
+        {
+            result = EXIT_FAILURE;
+            break;
+        }
+
+        // Zajecie mutexu
+        if (semaphore_operation(semid, SEM_MUTEX, -1) == -1)
+        {
+            semaphore_operation(semid, SEM_MAG_SPACE, part_mass);
+            result = EXIT_FAILURE;
+            break;
+        }
+
+        // Dostarczenie podzespolu
+        (*part_count)++;
+
+        state->mag_used_units = calculate_warehouse_usage(state);
+
+        printf("Dostawca P%d: dostarczono 1 sztuke. Zajetosc magazynu: %d/%d\n",
+               part_type, state->mag_used_units, state->cap_P);
+
+        // Powiadomienie stanowiska S1
+        if (state->s1_waiting && can_assemble(state, 1))
+        {
+            if (semaphore_operation(semid, SEM_S1_READY, +1) == -1)
+            {
+                result = EXIT_FAILURE;
+            }
+            else
+            {
+                state->s1_waiting = false;
+                printf("Dostawca P%d: powiadomiono stanowisko S1.\n",
+                       part_type);
+            }
+        }
+
+        // Powiadomienie stanowiska S2
+        if (state->s2_waiting && can_assemble(state, 2))
+        {
+            if (semaphore_operation(semid, SEM_S2_READY, +1) == -1)
+            {
+                result = EXIT_FAILURE;
+            }
+            else
+            {
+                state->s2_waiting = false;
+                printf("Dostawca P%d: powiadomiono stanowisko S2.\n",
+                       part_type);
+            }
+        }
+
+        // Zwolnienie mutexu
+        if (semaphore_operation(semid, SEM_MUTEX, +1) == -1)
+        {
+            result = EXIT_FAILURE;
+            break;
+        }
+
+        if (result == EXIT_FAILURE)
+        {
+            break;
+        }
     }
 
-    if (semaphore_operation(semid, SEM_MUTEX, -1) == -1)
-    {
-        semaphore_operation(semid, SEM_MAG_SPACE, part_mass);
-        detach_shared_memory(state);
-        return EXIT_FAILURE;
-    }
-
-    (*part_count)++;
-    state->mag_used_units = calculate_warehouse_usage(state);
-    printf("Dostawca P%d: dostarczono 1 sztuke. Zajetosc magazynu: %d/%d\n",
-           part_type, state->mag_used_units, state->cap_P);
-
-    if (semaphore_operation(semid, SEM_MUTEX, +1) == -1)
-    {
-        detach_shared_memory(state);
-        return EXIT_FAILURE;
-    }
-
+    // Odlaczenie pamieci po wszystkich dostawach
     if (detach_shared_memory(state) == -1)
     {
         return EXIT_FAILURE;
     }
 
-    return EXIT_SUCCESS;
+    return result;
 }

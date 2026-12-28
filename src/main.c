@@ -74,7 +74,7 @@ int main(int argc, char *argv[])
         return EXIT_FAILURE;
     }
 
-    int min_space = MASS_P1 + MASS_P2 + MASS_P3 + MASS_P4;
+    int min_space = DELIVERY_COUNT * (MASS_P1 + MASS_P2 + MASS_P3 + MASS_P4);
 
     if (P < min_space)
     {

@@ -24,6 +24,10 @@
 #define PROJ_ID_SHM 10
 #define PROJ_ID_SEM 20
 
+//tymczas
+#define DELIVERY_COUNT 3
+#define MAX_DELIVERY_DELAY 3
+
 enum SemIndex
 {
     SEM_MUTEX,
