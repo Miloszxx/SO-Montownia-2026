@@ -158,18 +158,20 @@ int main(int argc, char *argv[])
     printf("Ladownosc ciezarowki: %d\n", state->truck_L);
     printf("Liczba ciezarowek: %d\n", state->trucks_N);
 
-    pid_t dostawcaF=fork();
-    if (dostawcaF == -1){
+    pid_t dostawcaF = fork();
+    if (dostawcaF == -1)
+    {
         perror("fork");
         cleanup_resources(semid, shmid, state);
         return EXIT_FAILURE;
     }
-    if (dostawcaF==0){
+    if (dostawcaF == 0)
+    {
         char shmid_str[32];
         char semid_str[32];
         snprintf(shmid_str, sizeof(shmid_str), "%d", shmid);
         snprintf(semid_str, sizeof(semid_str), "%d", semid);
-        execl("./dostawca", "dostawca", shmid_str, semid_str, (char *)NULL);
+        execl("./dostawca", "dostawca", shmid_str, semid_str, "3", (char *)NULL);
         perror("execl");
         _exit(EXIT_FAILURE);
     }
@@ -195,6 +197,13 @@ int main(int argc, char *argv[])
         cleanup_resources(semid, shmid, state);
         return EXIT_FAILURE;
     }
+
+    printf("\n=== STAN MAGAZYNU ===\n");
+    printf("P1: %d sztuk\n", state->count_p1);
+    printf("P2: %d sztuk\n", state->count_p2);
+    printf("P3: %d sztuk\n", state->count_p3);
+    printf("P4: %d sztuk\n", state->count_p4);
+    printf("Zajetosc: %d/%d\n", state->mag_used_units, state->cap_P);
 
     if (cleanup_resources(semid, shmid, state) == -1)
     {
