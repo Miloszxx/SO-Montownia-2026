@@ -165,7 +165,11 @@ int main(int argc, char *argv[])
         return EXIT_FAILURE;
     }
     if (dostawcaF==0){
-        execl("./dostawca", "dostawca", (char*)NULL);
+        char shmid_str[32];
+        char semid_str[32];
+        snprintf(shmid_str, sizeof(shmid_str), "%d", shmid);
+        snprintf(semid_str, sizeof(semid_str), "%d", semid);
+        execl("./dostawca", "dostawca", shmid_str, semid_str, (char *)NULL);
         perror("execl");
         _exit(EXIT_FAILURE);
     }
