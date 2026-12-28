@@ -15,5 +15,6 @@ int create_semaphores(key_t key);
 int set_semaphore_value(int semid, int semnum, int value);
 int semaphore_operation(int semid, unsigned short semnum, short operation);
 int remove_semaphores(int semid);
+int parse_ipc_id(const char *text);
 
 #endif

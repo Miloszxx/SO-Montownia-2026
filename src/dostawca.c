@@ -6,21 +6,6 @@
 #include <limits.h>
 #include "warehouse.h"
 
-int parse_ipc_id(const char *text)
-{
-    char *endptr;
-    errno = 0;
-    long value = strtol(text, &endptr, 10);
-
-    if (errno == ERANGE || endptr == text || *endptr != '\0' || value < 0 || value > INT_MAX)
-    {
-        fprintf(stderr, "Blad: nieprawidlowy identyfikator IPC.\n");
-        return -1;
-    }
-
-    return (int)value;
-}
-
 int main(int argc, char *argv[])
 {
     if (argc != 4)

@@ -1,7 +1,7 @@
 CC = gcc
 CFLAGS = -Wall -Wextra -pedantic -std=c11 -D_POSIX_C_SOURCE=200809L -Iinclude
 
-all: main dostawca test_shm test_sem
+all: main dostawca pracownik test_shm test_sem
 main: main.o ipc_utils.o warehouse.o
 	$(CC) main.o ipc_utils.o warehouse.o -o main
 
@@ -31,6 +31,12 @@ dostawca: dostawca.o ipc_utils.o warehouse.o
 
 dostawca.o: src/dostawca.c include/common.h include/ipc_utils.h include/warehouse.h
 	$(CC) $(CFLAGS) -c src/dostawca.c -o dostawca.o
+
+pracownik: pracownik.o ipc_utils.o warehouse.o
+	$(CC) pracownik.o ipc_utils.o warehouse.o -o pracownik
+
+pracownik.o: src/pracownik.c include/common.h include/ipc_utils.h include/warehouse.h
+	$(CC) $(CFLAGS) -c src/pracownik.c -o pracownik.o	
 
 clean:
 	rm -f *.o main dyrektor dostawca pracownik kierowca test_shm test_sem *.log

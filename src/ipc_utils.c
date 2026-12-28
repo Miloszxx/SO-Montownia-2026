@@ -3,6 +3,7 @@
 #include "ipc_utils.h"
 #include "common.h"
 #include <sys/shm.h>
+#include <limits.h>
 
 union semun
 {
@@ -106,5 +107,24 @@ int semaphore_operation(int semid, unsigned short semnum, short operation)
 }
 
 int remove_semaphores(int semid){
-    
+    int result = semctl(semid, 0, IPC_RMID);
+    if(result==-1){
+        perror("semctl");
+    }
+    return result;
+}
+
+int parse_ipc_id(const char *text)
+{
+    char *endptr;
+    errno = 0;
+    long value = strtol(text, &endptr, 10);
+
+    if (errno == ERANGE || endptr == text || *endptr != '\0' || value < 0 || value > INT_MAX)
+    {
+        fprintf(stderr, "Blad: nieprawidlowy identyfikator IPC.\n");
+        return -1;
+    }
+
+    return (int)value;
 }
