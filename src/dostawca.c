@@ -4,6 +4,7 @@
 #include "ipc_utils.h"
 #include <errno.h>
 #include <limits.h>
+#include "warehouse.h"
 
 int parse_ipc_id(const char *text)
 {
@@ -44,6 +45,29 @@ int main(int argc, char *argv[])
         return EXIT_FAILURE;
     }
     printf("Dostawca odczytal pojemnosc magazynu: %d\n", state->cap_P);
+
+    if (semaphore_operation(semid, SEM_MAG_SPACE, -MASS_P1) == -1)
+    {
+        detach_shared_memory(state);
+        return EXIT_FAILURE;
+    }
+
+    if (semaphore_operation(semid, SEM_MUTEX, -1) == -1)
+    {
+        semaphore_operation(semid, SEM_MAG_SPACE, MASS_P1);
+        detach_shared_memory(state);
+        return EXIT_FAILURE;
+    }
+
+    state->count_p1 += 1;
+    state->mag_used_units = calculate_warehouse_usage(state);
+    printf("Dostawca P1: dostarczono 1 sztuke. Zajetosc magazynu: %d/%d\n", state->mag_used_units, state->cap_P);
+
+    if (semaphore_operation(semid, SEM_MUTEX, +1) == -1)
+    {
+        detach_shared_memory(state);
+        return EXIT_FAILURE;
+    }
 
     if (detach_shared_memory(state) == -1)
     {
