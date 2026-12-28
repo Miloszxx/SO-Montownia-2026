@@ -252,6 +252,65 @@ int main(int argc, char *argv[])
             result = EXIT_FAILURE;
         }
     }
+    // Uruchamianie pracownikow S1 i S2
+    pid_t workers[WORKER_COUNT];
+    int workers_created = 0;
+
+    if (result == EXIT_SUCCESS)
+    {
+        for (int i = 0; i < WORKER_COUNT; i++)
+        {
+            pid_t pid = fork();
+
+            if (pid == -1)
+            {
+                perror("fork");
+                result = EXIT_FAILURE;
+                break;
+            }
+
+            if (pid == 0)
+            {
+                char station_str[32];
+
+                snprintf(station_str, sizeof(station_str), "%d", i + 1);
+
+                execl("./pracownik", "pracownik",
+                      shmid_str, semid_str, station_str, (char *)NULL);
+
+                perror("execl");
+                _exit(EXIT_FAILURE);
+            }
+
+            workers[i] = pid;
+            workers_created++;
+        }
+    }
+
+    // Oczekiwanie na pracownikow
+    for (int i = 0; i < workers_created; i++)
+    {
+        int status;
+        pid_t wait_result;
+
+        do
+        {
+            wait_result = waitpid(workers[i], &status, 0);
+        } while (wait_result == -1 && errno == EINTR);
+
+        if (wait_result == -1)
+        {
+            perror("waitpid");
+            result = EXIT_FAILURE;
+            continue;
+        }
+
+        if (!WIFEXITED(status) || WEXITSTATUS(status) != EXIT_SUCCESS)
+        {
+            fprintf(stderr, "Blad: pracownik S%d zakonczyl prace niepoprawnie.\n", i + 1);
+            result = EXIT_FAILURE;
+        }
+    }
 
     // Wyswietlenie koncowego stanu magazynu
     printf("\n=== STAN MAGAZYNU ===\n");

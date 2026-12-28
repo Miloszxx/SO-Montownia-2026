@@ -18,15 +18,19 @@
 #define MASS_S2 (MASS_P2 + MASS_P3+MASS_P4)
 
 #define SUPPLIER_COUNT 4
+#define WORKER_COUNT 2
 
 #define MAX_BELT_SIZE 1000
 #define FTOK_PATH "."
 #define PROJ_ID_SHM 10
 #define PROJ_ID_SEM 20
 
-enum SemIndex {
+enum SemIndex
+{
     SEM_MUTEX,
     SEM_MAG_SPACE,
+    SEM_S1_READY,
+    SEM_S2_READY,
     SEM_COUNT
 };
 
