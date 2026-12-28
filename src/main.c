@@ -3,56 +3,66 @@
 #include <errno.h>
 #include <limits.h>
 #include <sys/resource.h>
-#include "common.h"
-#include "ipc_utils.h"
 #include <unistd.h>
 #include <sys/types.h>
 #include <sys/wait.h>
+#include "common.h"
+#include "ipc_utils.h"
 
 int parse_positive_int(const char *text, const char *name)
 {
     char *endptr;
     long value;
+
     errno = 0;
     value = strtol(text, &endptr, 10);
+
     if (endptr == text || *endptr != '\0')
     {
         fprintf(stderr, "Blad: parametr %s musi byc liczba calkowita. Podano: %s\n", name, text);
         return -1;
     }
+
     if (errno == ERANGE || value <= 0 || value > INT_MAX)
     {
         fprintf(stderr, "Blad: parametr %s musi byc liczba z zakresu 1-%d.\n", name, INT_MAX);
         return -1;
     }
+
     return value;
 }
 
 int cleanup_resources(int semid, int shmid, FactoryState *state)
 {
     int result = 0;
+
     if (remove_semaphores(semid) == -1)
     {
         result = -1;
     }
+
     if (detach_shared_memory(state) == -1)
     {
         result = -1;
     }
+
     if (remove_shared_memory(shmid) == -1)
     {
         result = -1;
     }
+
     return result;
 }
 
 int main(int argc, char *argv[])
 {
+    // Walidacja argumentow
     if (argc != 6)
     {
         fprintf(stderr, "Uzycie: %s <P> <K> <M> <L> <N>\n", argv[0]);
         return EXIT_FAILURE;
     }
+
     int P = parse_positive_int(argv[1], "P");
     int K = parse_positive_int(argv[2], "K");
     int M = parse_positive_int(argv[3], "M");
@@ -64,9 +74,11 @@ int main(int argc, char *argv[])
         return EXIT_FAILURE;
     }
 
-    if (P < MASS_S2)
+    int min_space = MASS_P1 + MASS_P2 + MASS_P3 + MASS_P4;
+
+    if (P < min_space)
     {
-        fprintf(stderr, "Blad: magazyn musi pomiescic minimum %d jednostek.\n", MASS_S2);
+        fprintf(stderr, "Blad: test czterech dostaw wymaga minimum %d jednostek.\n", min_space);
         return EXIT_FAILURE;
     }
 
@@ -88,6 +100,7 @@ int main(int argc, char *argv[])
         return EXIT_FAILURE;
     }
 
+    // Sprawdzenie limitu procesow uzytkownika
     struct rlimit limit;
 
     if (getrlimit(RLIMIT_NPROC, &limit) == -1)
@@ -103,6 +116,7 @@ int main(int argc, char *argv[])
         return EXIT_FAILURE;
     }
 
+    // Generowanie kluczy IPC
     key_t shm_key = generate_key(PROJ_ID_SHM);
     if (shm_key == -1)
     {
@@ -115,6 +129,7 @@ int main(int argc, char *argv[])
         return EXIT_FAILURE;
     }
 
+    // Tworzenie pamieci dzielonej
     int shmid = create_shared_memory(shm_key);
     if (shmid == -1)
     {
@@ -128,12 +143,14 @@ int main(int argc, char *argv[])
         return EXIT_FAILURE;
     }
 
+    // Inicjalizacja parametrow montowni
     state->cap_P = P;
     state->belt_K = K;
     state->belt_M = M;
     state->truck_L = L;
     state->trucks_N = N;
 
+    // Tworzenie semaforow
     int semid = create_semaphores(sem_key);
     if (semid == -1)
     {
@@ -142,9 +159,10 @@ int main(int argc, char *argv[])
         return EXIT_FAILURE;
     }
 
-    // ustawianie wartosci semaforu
+    // Inicjalizacja semaforow
     int set_sem_mutex = set_semaphore_value(semid, SEM_MUTEX, 1);
     int set_sem_mag_space = set_semaphore_value(semid, SEM_MAG_SPACE, P);
+
     if (set_sem_mutex == -1 || set_sem_mag_space == -1)
     {
         cleanup_resources(semid, shmid, state);
@@ -158,46 +176,84 @@ int main(int argc, char *argv[])
     printf("Ladownosc ciezarowki: %d\n", state->truck_L);
     printf("Liczba ciezarowek: %d\n", state->trucks_N);
 
-    pid_t dostawcaF = fork();
-    if (dostawcaF == -1)
+    if (fflush(stdout) == EOF)
     {
-        perror("fork");
-        cleanup_resources(semid, shmid, state);
-        return EXIT_FAILURE;
-    }
-    if (dostawcaF == 0)
-    {
-        char shmid_str[32];
-        char semid_str[32];
-        snprintf(shmid_str, sizeof(shmid_str), "%d", shmid);
-        snprintf(semid_str, sizeof(semid_str), "%d", semid);
-        execl("./dostawca", "dostawca", shmid_str, semid_str, "3", (char *)NULL);
-        perror("execl");
-        _exit(EXIT_FAILURE);
-    }
-
-    int status;
-    pid_t wait_result;
-
-    do
-    {
-        wait_result = waitpid(dostawcaF, &status, 0);
-    } while (wait_result == -1 && errno == EINTR);
-
-    if (wait_result == -1)
-    {
-        perror("waitpid");
+        perror("fflush");
         cleanup_resources(semid, shmid, state);
         return EXIT_FAILURE;
     }
 
-    if (!WIFEXITED(status) || WEXITSTATUS(status) != EXIT_SUCCESS)
+    // Przygotowanie argumentow dla dostawcow
+    pid_t suppliers[SUPPLIER_COUNT];
+    int suppliers_created = 0;
+
+    char shmid_str[32];
+    char semid_str[32];
+
+    snprintf(shmid_str, sizeof(shmid_str), "%d", shmid);
+    snprintf(semid_str, sizeof(semid_str), "%d", semid);
+
+    // Uruchamianie dostawcow P1, P2, P3, P4
+    for (int i = 0; i < SUPPLIER_COUNT; i++)
     {
-        fprintf(stderr, "Blad: dostawca zakonczyl prace niepoprawnie.\n");
-        cleanup_resources(semid, shmid, state);
-        return EXIT_FAILURE;
+        pid_t pid = fork();
+
+        if (pid == -1)
+        {
+            perror("fork");
+            break;
+        }
+
+        if (pid == 0)
+        {
+            char part_type_str[32];
+
+            snprintf(part_type_str, sizeof(part_type_str), "%d", i + 1);
+
+            execl("./dostawca", "dostawca",
+                  shmid_str, semid_str, part_type_str, (char *)NULL);
+
+            perror("execl");
+            _exit(EXIT_FAILURE);
+        }
+
+        suppliers[i] = pid;
+        suppliers_created++;
     }
 
+    int result = EXIT_SUCCESS;
+
+    if (suppliers_created != SUPPLIER_COUNT)
+    {
+        result = EXIT_FAILURE;
+    }
+
+    // Oczekiwanie na wszystkich utworzonych dostawcow
+    for (int i = 0; i < suppliers_created; i++)
+    {
+        int status;
+        pid_t wait_result;
+
+        do
+        {
+            wait_result = waitpid(suppliers[i], &status, 0);
+        } while (wait_result == -1 && errno == EINTR);
+
+        if (wait_result == -1)
+        {
+            perror("waitpid");
+            result = EXIT_FAILURE;
+            continue;
+        }
+
+        if (!WIFEXITED(status) || WEXITSTATUS(status) != EXIT_SUCCESS)
+        {
+            fprintf(stderr, "Blad: dostawca P%d zakonczyl prace niepoprawnie.\n", i + 1);
+            result = EXIT_FAILURE;
+        }
+    }
+
+    // Wyswietlenie koncowego stanu magazynu
     printf("\n=== STAN MAGAZYNU ===\n");
     printf("P1: %d sztuk\n", state->count_p1);
     printf("P2: %d sztuk\n", state->count_p2);
@@ -205,10 +261,11 @@ int main(int argc, char *argv[])
     printf("P4: %d sztuk\n", state->count_p4);
     printf("Zajetosc: %d/%d\n", state->mag_used_units, state->cap_P);
 
+    // Sprzatanie zasobow IPC
     if (cleanup_resources(semid, shmid, state) == -1)
     {
         return EXIT_FAILURE;
     }
 
-    return EXIT_SUCCESS;
+    return result;
 }

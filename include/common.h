@@ -17,6 +17,7 @@
 #define MASS_S1 (MASS_P1 + MASS_P2 + MASS_P3)
 #define MASS_S2 (MASS_P2 + MASS_P3+MASS_P4)
 
+#define SUPPLIER_COUNT 4
 
 #define MAX_BELT_SIZE 1000
 #define FTOK_PATH "."
