@@ -3,5 +3,7 @@
 #include "common.h"
 
 int calculate_warehouse_usage(const FactoryState* state);
+bool can_assemble(const FactoryState *state, int station_id);
+int take_components(FactoryState *state, int station_id);
 
 #endif
