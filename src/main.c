@@ -162,11 +162,12 @@ int main(int argc, char *argv[])
     int set_belt_space = set_semaphore_value(semid, SEM_BELT_SPACE, K);
     int set_belt_mass = set_semaphore_value(semid, SEM_BELT_MASS, M);
     int set_belt_items = set_semaphore_value(semid, SEM_BELT_ITEMS, 0);
+    int set_ramp = set_semaphore_value(semid, SEM_RAMP, 1);
 
     if (set_sem_mutex == -1 || set_sem_mag_space == -1 ||
         set_sem_s1 == -1 || set_sem_s2 == -1 ||
         set_belt_space == -1 || set_belt_mass == -1 ||
-        set_belt_items == -1)
+        set_belt_items == -1 || set_ramp == -1)
     {
         cleanup_resources(semid, shmid, state);
         return EXIT_FAILURE;

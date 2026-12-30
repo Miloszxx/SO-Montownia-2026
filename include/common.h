@@ -37,6 +37,7 @@ enum SemIndex
     SEM_BELT_SPACE,
     SEM_BELT_MASS,
     SEM_BELT_ITEMS,
+    SEM_RAMP,
     SEM_COUNT
 };
 
@@ -75,6 +76,8 @@ typedef struct
     bool s1_waiting;
     bool s2_waiting;
     bool deliveries_finished;
+    
+    bool production_finished;
 
     int total_produced;
 } FactoryState;
