@@ -34,6 +34,9 @@ enum SemIndex
     SEM_MAG_SPACE,
     SEM_S1_READY,
     SEM_S2_READY,
+    SEM_BELT_SPACE,
+    SEM_BELT_MASS,
+    SEM_BELT_ITEMS,
     SEM_COUNT
 };
 
