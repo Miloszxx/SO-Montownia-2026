@@ -12,10 +12,8 @@
 int parse_positive_int(const char *text, const char *name)
 {
     char *endptr;
-    long value;
-
     errno = 0;
-    value = strtol(text, &endptr, 10);
+    long value = strtol(text, &endptr, 10);
 
     if (endptr == text || *endptr != '\0')
     {
@@ -29,7 +27,7 @@ int parse_positive_int(const char *text, const char *name)
         return -1;
     }
 
-    return value;
+    return (int)value;
 }
 
 int cleanup_resources(int semid, int shmid, FactoryState *state)
@@ -37,26 +35,179 @@ int cleanup_resources(int semid, int shmid, FactoryState *state)
     int result = 0;
 
     if (remove_semaphores(semid) == -1)
-    {
         result = -1;
-    }
 
     if (detach_shared_memory(state) == -1)
-    {
         result = -1;
-    }
 
     if (remove_shared_memory(shmid) == -1)
-    {
         result = -1;
-    }
 
     return result;
 }
 
+static pid_t start_child(const char *path, const char *shm, const char *sem, int id)
+{
+    pid_t pid = fork();
+
+    if (pid == -1)
+    {
+        perror("fork");
+        return -1;
+    }
+
+    if (pid == 0)
+    {
+        char number[32];
+
+        snprintf(number, sizeof(number), "%d", id);
+
+        execl(path, path, shm, sem, number, (char *)NULL);
+
+        perror(path);
+        _exit(EXIT_FAILURE);
+    }
+
+    return pid;
+}
+
+static int finish_stage(FactoryState *state, int semid, bool production)
+{
+    if (semaphore_operation(semid, SEM_MUTEX, -1) == -1)
+        return -1;
+
+    int result = 0;
+
+    if (production)
+    {
+        state->production_finished = true;
+
+
+        result = semaphore_operation(semid, SEM_BELT_ITEMS, 1);
+    }
+    else
+    {
+        state->deliveries_finished = true;
+
+        if (state->s1_waiting)
+        {
+            if (semaphore_operation(semid, SEM_S1_READY, 1) == -1)
+                result = -1;
+            else
+                state->s1_waiting = false;
+        }
+
+        if (state->s2_waiting)
+        {
+            if (semaphore_operation(semid, SEM_S2_READY, 1) == -1)
+                result = -1;
+            else
+                state->s2_waiting = false;
+        }
+    }
+
+    if (semaphore_operation(semid, SEM_MUTEX, 1) == -1)
+        return -1;
+
+    return result;
+}
+
+static int run_processes(FactoryState *state, int shmid, int semid)
+{
+    char shm[32], sem[32];
+
+    snprintf(shm, sizeof(shm), "%d", shmid);
+    snprintf(sem, sizeof(sem), "%d", semid);
+
+    pid_t suppliers[SUPPLIER_COUNT];
+    pid_t workers[WORKER_COUNT];
+
+    int suppliers_left = SUPPLIER_COUNT;
+    int workers_left = WORKER_COUNT;
+    int drivers_left = state->trucks_N;
+
+
+    for (int i = 0; i < SUPPLIER_COUNT; i++)
+    {
+        suppliers[i] = start_child("./dostawca", shm, sem, i + 1);
+
+        if (suppliers[i] == -1)
+            return -1;
+    }
+
+
+    for (int i = 0; i < WORKER_COUNT; i++)
+    {
+        workers[i] = start_child("./pracownik", shm, sem, i + 1);
+
+        if (workers[i] == -1)
+            return -1;
+    }
+
+
+    for (int i = 0; i < drivers_left; i++)
+    {
+        if (start_child("./kierowca", shm, sem, i + 1) == -1)
+            return -1;
+    }
+
+
+    while (suppliers_left || workers_left || drivers_left)
+    {
+        int status;
+        pid_t pid = waitpid(-1, &status, 0);
+
+        if (pid == -1)
+        {
+            if (errno == EINTR)
+                continue;
+
+            perror("waitpid");
+            return -1;
+        }
+
+        if (!WIFEXITED(status) || WEXITSTATUS(status) != EXIT_SUCCESS)
+        {
+            fprintf(stderr, "Blad procesu PID %ld.\n", (long)pid);
+            return -1;
+        }
+
+
+        bool driver = true;
+
+        for (int i = 0; i < SUPPLIER_COUNT; i++)
+        {
+            if (pid == suppliers[i])
+            {
+                driver = false;
+                suppliers_left--;
+
+                if (suppliers_left == 0 && finish_stage(state, semid, false) == -1)
+                    return -1;
+            }
+        }
+
+        for (int i = 0; i < WORKER_COUNT; i++)
+        {
+            if (pid == workers[i])
+            {
+                driver = false;
+                workers_left--;
+
+                if (workers_left == 0 && finish_stage(state, semid, true) == -1)
+                    return -1;
+            }
+        }
+
+        if (driver)
+            drivers_left--;
+    }
+
+    return 0;
+}
+
 int main(int argc, char *argv[])
 {
-
     if (argc != 6)
     {
         fprintf(stderr, "Uzycie: %s <P> <K> <M> <L> <N>\n", argv[0]);
@@ -70,15 +221,21 @@ int main(int argc, char *argv[])
     int N = parse_positive_int(argv[5], "N");
 
     if (P == -1 || K == -1 || M == -1 || L == -1 || N == -1)
+        return EXIT_FAILURE;
+
+
+    if ((long long)N * L < DELIVERY_COUNT)
     {
+        fprintf(stderr, "Blad: jeden kurs floty nie wystarczy na %d sztuk.\n", DELIVERY_COUNT);
         return EXIT_FAILURE;
     }
 
+
     int min_space = DELIVERY_COUNT * (MASS_P1 + MASS_P2 + MASS_P3 + MASS_P4);
 
-    if (P < min_space)
+    if (P < min_space || P > 32767)
     {
-        fprintf(stderr, "Blad: test czterech dostaw wymaga minimum %d jednostek.\n", min_space);
+        fprintf(stderr, "Blad: test wymaga pojemnosci magazynu od %d do 32767.\n", min_space);
         return EXIT_FAILURE;
     }
 
@@ -115,25 +272,25 @@ int main(int argc, char *argv[])
         return EXIT_FAILURE;
     }
 
+
     key_t shm_key = generate_key(PROJ_ID_SHM);
+
     if (shm_key == -1)
-    {
         return EXIT_FAILURE;
-    }
 
     key_t sem_key = generate_key(PROJ_ID_SEM);
+
     if (sem_key == -1)
-    {
         return EXIT_FAILURE;
-    }
+
 
     int shmid = create_shared_memory(shm_key);
+
     if (shmid == -1)
-    {
         return EXIT_FAILURE;
-    }
 
     FactoryState *state = attach_shared_memory(shmid);
+
     if (state == NULL)
     {
         remove_shared_memory(shmid);
@@ -146,7 +303,9 @@ int main(int argc, char *argv[])
     state->truck_L = L;
     state->trucks_N = N;
 
+
     int semid = create_semaphores(sem_key);
+
     if (semid == -1)
     {
         detach_shared_memory(state);
@@ -154,20 +313,15 @@ int main(int argc, char *argv[])
         return EXIT_FAILURE;
     }
 
-    int set_sem_mutex = set_semaphore_value(semid, SEM_MUTEX, 1);
-    int set_sem_mag_space = set_semaphore_value(semid, SEM_MAG_SPACE, P);
-    int set_sem_s1 = set_semaphore_value(semid, SEM_S1_READY, 0);
-    int set_sem_s2 = set_semaphore_value(semid, SEM_S2_READY, 0);
 
-    int set_belt_space = set_semaphore_value(semid, SEM_BELT_SPACE, K);
-    int set_belt_mass = set_semaphore_value(semid, SEM_BELT_MASS, M);
-    int set_belt_items = set_semaphore_value(semid, SEM_BELT_ITEMS, 0);
-    int set_ramp = set_semaphore_value(semid, SEM_RAMP, 1);
-
-    if (set_sem_mutex == -1 || set_sem_mag_space == -1 ||
-        set_sem_s1 == -1 || set_sem_s2 == -1 ||
-        set_belt_space == -1 || set_belt_mass == -1 ||
-        set_belt_items == -1 || set_ramp == -1)
+    if (set_semaphore_value(semid, SEM_MUTEX, 1) == -1 ||
+        set_semaphore_value(semid, SEM_MAG_SPACE, P) == -1 ||
+        set_semaphore_value(semid, SEM_S1_READY, 0) == -1 ||
+        set_semaphore_value(semid, SEM_S2_READY, 0) == -1 ||
+        set_semaphore_value(semid, SEM_BELT_SPACE, K) == -1 ||
+        set_semaphore_value(semid, SEM_BELT_MASS, M) == -1 ||
+        set_semaphore_value(semid, SEM_BELT_ITEMS, 0) == -1 ||
+        set_semaphore_value(semid, SEM_RAMP, 1) == -1)
     {
         cleanup_resources(semid, shmid, state);
         return EXIT_FAILURE;
@@ -187,168 +341,37 @@ int main(int argc, char *argv[])
         return EXIT_FAILURE;
     }
 
-    pid_t suppliers[SUPPLIER_COUNT];
-    int suppliers_created = 0;
 
-    char shmid_str[32];
-    char semid_str[32];
-
-    snprintf(shmid_str, sizeof(shmid_str), "%d", shmid);
-    snprintf(semid_str, sizeof(semid_str), "%d", semid);
-
-    for (int i = 0; i < SUPPLIER_COUNT; i++)
+    if (run_processes(state, shmid, semid) == -1)
     {
-        pid_t pid = fork();
+        cleanup_resources(semid, shmid, state);
 
-        if (pid == -1)
+
+        for (;;)
         {
-            perror("fork");
+            if (waitpid(-1, NULL, 0) > 0)
+                continue;
+
+            if (errno == EINTR)
+                continue;
+
+            if (errno != ECHILD)
+                perror("waitpid");
+
             break;
         }
 
-        if (pid == 0)
-        {
-            char part_type_str[32];
-
-            snprintf(part_type_str, sizeof(part_type_str), "%d", i + 1);
-
-            execl("./dostawca", "dostawca",
-                  shmid_str, semid_str, part_type_str, (char *)NULL);
-
-            perror("execl");
-            _exit(EXIT_FAILURE);
-        }
-
-        suppliers[i] = pid;
-        suppliers_created++;
+        return EXIT_FAILURE;
     }
 
     int result = EXIT_SUCCESS;
 
-    if (suppliers_created != SUPPLIER_COUNT)
+    if (state->belt_count != 0 || state->belt_current_mass != 0)
     {
+        fprintf(stderr, "Blad: tasma nie zostala oprozniona.\n");
         result = EXIT_FAILURE;
     }
 
-    pid_t workers[WORKER_COUNT];
-    int workers_created = 0;
-
-    if (result == EXIT_SUCCESS)
-    {
-        for (int i = 0; i < WORKER_COUNT; i++)
-        {
-            pid_t pid = fork();
-
-            if (pid == -1)
-            {
-                perror("fork");
-                result = EXIT_FAILURE;
-                break;
-            }
-
-            if (pid == 0)
-            {
-                char station_str[32];
-
-                snprintf(station_str, sizeof(station_str), "%d", i + 1);
-
-                execl("./pracownik", "pracownik",
-                      shmid_str, semid_str, station_str, (char *)NULL);
-
-                perror("execl");
-                _exit(EXIT_FAILURE);
-            }
-
-            workers[i] = pid;
-            workers_created++;
-        }
-    }
-
-    for (int i = 0; i < suppliers_created; i++)
-    {
-        int status;
-        pid_t wait_result;
-
-        do
-        {
-            wait_result = waitpid(suppliers[i], &status, 0);
-        } while (wait_result == -1 && errno == EINTR);
-
-        if (wait_result == -1)
-        {
-            perror("waitpid");
-            result = EXIT_FAILURE;
-            continue;
-        }
-
-        if (!WIFEXITED(status) || WEXITSTATUS(status) != EXIT_SUCCESS)
-        {
-            fprintf(stderr, "Blad: dostawca P%d zakonczyl prace niepoprawnie.\n", i + 1);
-            result = EXIT_FAILURE;
-        }
-    }
-
-    if (semaphore_operation(semid, SEM_MUTEX, -1) == -1)
-    {
-        result = EXIT_FAILURE;
-    }
-    else
-    {
-        state->deliveries_finished = true;
-
-        if (state->s1_waiting)
-        {
-            if (semaphore_operation(semid, SEM_S1_READY, +1) == -1)
-            {
-                result = EXIT_FAILURE;
-            }
-            else
-            {
-                state->s1_waiting = false;
-            }
-        }
-
-        if (state->s2_waiting)
-        {
-            if (semaphore_operation(semid, SEM_S2_READY, +1) == -1)
-            {
-                result = EXIT_FAILURE;
-            }
-            else
-            {
-                state->s2_waiting = false;
-            }
-        }
-
-        if (semaphore_operation(semid, SEM_MUTEX, +1) == -1)
-        {
-            result = EXIT_FAILURE;
-        }
-    }
-
-    for (int i = 0; i < workers_created; i++)
-    {
-        int status;
-        pid_t wait_result;
-
-        do
-        {
-            wait_result = waitpid(workers[i], &status, 0);
-        } while (wait_result == -1 && errno == EINTR);
-
-        if (wait_result == -1)
-        {
-            perror("waitpid");
-            result = EXIT_FAILURE;
-            continue;
-        }
-
-        if (!WIFEXITED(status) || WEXITSTATUS(status) != EXIT_SUCCESS)
-        {
-            fprintf(stderr, "Blad: pracownik S%d zakonczyl prace niepoprawnie.\n", i + 1);
-            result = EXIT_FAILURE;
-        }
-    }
 
     printf("\n=== STAN MAGAZYNU ===\n");
     printf("P1: %d sztuk\n", state->count_p1);
@@ -364,10 +387,9 @@ int main(int argc, char *argv[])
     printf("Indeks TAIL: %d\n", state->belt_tail);
     printf("Lacznie wyprodukowano: %d\n", state->total_produced);
 
+
     if (cleanup_resources(semid, shmid, state) == -1)
-    {
         return EXIT_FAILURE;
-    }
 
     return result;
 }
