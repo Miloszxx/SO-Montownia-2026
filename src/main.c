@@ -356,6 +356,13 @@ int main(int argc, char *argv[])
     printf("P4: %d sztuk\n", state->count_p4);
     printf("Zajetosc: %d/%d\n", state->mag_used_units, state->cap_P);
 
+    printf("\n=== STAN TASMY ===\n");
+    printf("Liczba produktow: %d/%d\n", state->belt_count, state->belt_K);
+    printf("Masa produktow: %d/%d\n", state->belt_current_mass, state->belt_M);
+    printf("Indeks HEAD: %d\n", state->belt_head);
+    printf("Indeks TAIL: %d\n", state->belt_tail);
+    printf("Lacznie wyprodukowano: %d\n", state->total_produced);
+
     if (cleanup_resources(semid, shmid, state) == -1)
     {
         return EXIT_FAILURE;

@@ -3,6 +3,7 @@
 #include <unistd.h>
 #include "ipc_utils.h"
 #include "warehouse.h"
+#include "belt.h"
 
 int main(int argc, char *argv[])
 {
@@ -79,6 +80,55 @@ int main(int argc, char *argv[])
 
             printf("Pracownik S%d: zmontowano produkt o masie %d.\n",
                    station_id, mass);
+
+            if (reserve_belt_space(semid, mass) == -1)
+            {
+                result = EXIT_FAILURE;
+                break;
+            }
+
+            if (semaphore_operation(semid, SEM_MUTEX, -1) == -1)
+            {
+                release_belt_space(semid, mass);
+                result = EXIT_FAILURE;
+                break;
+            }
+
+            if (!put_on_belt(state, station_id, mass))
+            {
+                fprintf(stderr, "Blad: nie mozna umiescic produktu na tasmie mimo rezerwacji.\n");
+
+                release_belt_space(semid, mass);
+                result = EXIT_FAILURE;
+            }
+            else
+            {
+                state->total_produced++;
+
+                printf("Pracownik S%d: polozono produkt na tasmie. "
+                       "Sztuk: %d/%d | Masa: %d/%d\n",
+                       station_id,
+                       state->belt_count,
+                       state->belt_K,
+                       state->belt_current_mass,
+                       state->belt_M);
+
+                if (semaphore_operation(semid, SEM_BELT_ITEMS, +1) == -1)
+                {
+                    result = EXIT_FAILURE;
+                }
+            }
+
+            if (semaphore_operation(semid, SEM_MUTEX, +1) == -1)
+            {
+                result = EXIT_FAILURE;
+                break;
+            }
+
+            if (result == EXIT_FAILURE)
+            {
+                break;
+            }
 
             continue;
         }
