@@ -129,6 +129,33 @@ int reserve_belt_space(int semid, short mass)
     return result;
 }
 
+int release_belt_space(int semid, short mass)
+{
+    struct sembuf ops[2];
+
+    ops[0].sem_num = SEM_BELT_SPACE;
+    ops[0].sem_op = 1;
+    ops[0].sem_flg = 0;
+
+    ops[1].sem_num = SEM_BELT_MASS;
+    ops[1].sem_op = mass;
+    ops[1].sem_flg = 0;
+
+    int result;
+
+    do
+    {
+        result = semop(semid, ops, 2);
+    } while (result == -1 && errno == EINTR);
+
+    if (result == -1)
+    {
+        perror("semop");
+    }
+
+    return result;
+}
+
 int remove_semaphores(int semid){
     int result = semctl(semid, 0, IPC_RMID);
     if(result==-1){

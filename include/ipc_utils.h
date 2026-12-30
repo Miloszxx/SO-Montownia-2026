@@ -17,5 +17,6 @@ int semaphore_operation(int semid, unsigned short semnum, short operation);
 int remove_semaphores(int semid);
 int parse_ipc_id(const char *text);
 int reserve_belt_space(int semid, short mass);
+int release_belt_space(int semid, short mass);
 
 #endif
