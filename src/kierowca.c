@@ -5,6 +5,8 @@
 #include "ipc_utils.h"
 #include "belt.h"
 
+#define MAX_TRAVEL_TIME 3
+
 int main(int argc, char *argv[])
 {
     if (argc != 4)
@@ -43,69 +45,117 @@ int main(int argc, char *argv[])
     printf("Kierowca %d | PID: %ld | Ladownosc: %d | Zaladowano: %d\n",
            truck_id, (long)getpid(), state->truck_L, loaded);
 
-    printf("Kierowca %d: oczekiwanie na wolna rampe.\n", truck_id);
-
-    if (semaphore_operation(semid, SEM_RAMP, -1) == -1)
+    while (1)
     {
-        detach_shared_memory(state);
-        return EXIT_FAILURE;
-    }
+        printf("Kierowca %d: oczekiwanie na wolna rampe.\n", truck_id);
+        loaded = 0;
 
-    printf("Kierowca %d: zajeto rampe zaladunkowa.\n", truck_id);
-
-    while (loaded < state->truck_L)
-    {
-        BeltItem product;
-
-        if (semaphore_operation(semid, SEM_BELT_ITEMS, -1) == -1)
+        if (semaphore_operation(semid, SEM_RAMP, -1) == -1)
         {
-            result = EXIT_FAILURE;
-            break;
+            detach_shared_memory(state);
+            return EXIT_FAILURE;
         }
 
-        if (semaphore_operation(semid, SEM_MUTEX, -1) == -1)
-        {
-            semaphore_operation(semid, SEM_BELT_ITEMS, +1);
-            result = EXIT_FAILURE;
-            break;
-        }
+        printf("Kierowca %d: zajeto rampe zaladunkowa.\n", truck_id);
 
-        if (state->production_finished && state->belt_count == 0)
+        while (loaded < state->truck_L)
         {
-            printf("Kierowca %d: koniec produkcji i pusta tasma.\n",
-                   truck_id);
+            BeltItem product;
 
-            if (semaphore_operation(semid, SEM_BELT_ITEMS, +1) == -1)
+            if (semaphore_operation(semid, SEM_BELT_ITEMS, -1) == -1)
             {
+                result = EXIT_FAILURE;
+                break;
+            }
+
+            if (semaphore_operation(semid, SEM_MUTEX, -1) == -1)
+            {
+                semaphore_operation(semid, SEM_BELT_ITEMS, +1);
+                result = EXIT_FAILURE;
+                break;
+            }
+
+            if (state->production_finished && state->belt_count == 0)
+            {
+                printf("Kierowca %d: koniec produkcji i pusta tasma.\n",
+                       truck_id);
+
+                if (semaphore_operation(semid, SEM_BELT_ITEMS, +1) == -1)
+                {
+                    result = EXIT_FAILURE;
+                }
+
+                if (semaphore_operation(semid, SEM_MUTEX, +1) == -1)
+                {
+                    result = EXIT_FAILURE;
+                }
+
+                break;
+            }
+
+            if (take_from_belt(state, &product))
+            {
+                loaded++;
+
+                printf("Kierowca %d: zaladowano produkt S%d o masie %d. Ladunek: %d/%d\n",
+                       truck_id, product.station_id, product.mass,
+                       loaded, state->truck_L);
+
+                if (release_belt_space(semid, product.mass) == -1)
+                {
+                    result = EXIT_FAILURE;
+                }
+            }
+            else
+            {
+                fprintf(stderr, "Blad: niespojnosc stanu tasmy i semafora.\n");
                 result = EXIT_FAILURE;
             }
 
             if (semaphore_operation(semid, SEM_MUTEX, +1) == -1)
             {
                 result = EXIT_FAILURE;
+                break;
             }
 
+            if (result == EXIT_FAILURE)
+            {
+                break;
+            }
+        }
+
+        if (semaphore_operation(semid, SEM_RAMP, +1) == -1)
+        {
+            result = EXIT_FAILURE;
+        }
+
+        if (loaded > 0 && result == EXIT_SUCCESS)
+        {
+            unsigned int travel_time = rand() % MAX_TRAVEL_TIME + 1;
+
+            printf("Kierowca %d: odjazd z ladunkiem %d/%d. Czas trasy: %u s.\n",
+                   truck_id, loaded, state->truck_L, travel_time);
+
+            while (travel_time > 0)
+            {
+                travel_time = sleep(travel_time);
+            }
+
+            printf("Kierowca %d: powrot do montowni.\n", truck_id);
+        }
+
+        else
+        {
             break;
         }
 
-        if (take_from_belt(state, &product))
+        if (semaphore_operation(semid, SEM_MUTEX, -1) == -1)
         {
-            loaded++;
-
-            printf("Kierowca %d: zaladowano produkt S%d o masie %d. Ladunek: %d/%d\n",
-                   truck_id, product.station_id, product.mass,
-                   loaded, state->truck_L);
-
-            if (release_belt_space(semid, product.mass) == -1)
-            {
-                result = EXIT_FAILURE;
-            }
-        }
-        else
-        {
-            fprintf(stderr, "Blad: niespojnosc stanu tasmy i semafora.\n");
             result = EXIT_FAILURE;
+            break;
         }
+
+        bool finished = state->production_finished && state->belt_count == 0;
 
         if (semaphore_operation(semid, SEM_MUTEX, +1) == -1)
         {
@@ -113,21 +163,10 @@ int main(int argc, char *argv[])
             break;
         }
 
-        if (result == EXIT_FAILURE)
+        if (finished)
         {
             break;
         }
-    }
-
-    if (semaphore_operation(semid, SEM_RAMP, +1) == -1)
-    {
-        result = EXIT_FAILURE;
-    }
-
-    if (loaded > 0 && result == EXIT_SUCCESS)
-    {
-        printf("Kierowca %d: odjazd z ladunkiem %d/%d.\n",
-               truck_id, loaded, state->truck_L);
     }
 
     if (detach_shared_memory(state) == -1)

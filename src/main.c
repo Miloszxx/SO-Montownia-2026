@@ -224,12 +224,6 @@ int main(int argc, char *argv[])
         return EXIT_FAILURE;
 
 
-    if ((long long)N * L < DELIVERY_COUNT)
-    {
-        fprintf(stderr, "Blad: jeden kurs floty nie wystarczy na %d sztuk.\n", DELIVERY_COUNT);
-        return EXIT_FAILURE;
-    }
-
 
     int min_space = DELIVERY_COUNT * (MASS_P1 + MASS_P2 + MASS_P3 + MASS_P4);
 
