@@ -1,4 +1,5 @@
 #include "warehouse.h"
+#include "ipc_utils.h"
 
 int calculate_warehouse_usage(const FactoryState *state)
 {
@@ -133,4 +134,27 @@ bool can_accept_delivery(const FactoryState *state, int part_type)
     int needed_s2 = calculate_missing_units(&temp, 2);
 
     return needed_s1 <= free_space || needed_s2 <= free_space;
+}
+
+int notify_waiting_suppliers(FactoryState *state, int semid)
+{
+    for (int i = 0; i < SUPPLIER_COUNT; i++)
+    {
+        if (!state->supplier_waiting[i])
+            continue;
+
+        int part_type = i + 1;
+
+        if (!can_accept_delivery(state, part_type))
+            continue;
+
+        int ready_sem = SEM_P1_READY + i;
+
+        if (semaphore_operation(semid, ready_sem, +1) == -1)
+            return -1;
+
+        state->supplier_waiting[i] = false;
+    }
+
+    return 0;
 }

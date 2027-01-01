@@ -24,7 +24,7 @@ pracownik.o: src/pracownik.c include/common.h include/ipc_utils.h include/wareho
 ipc_utils.o: src/ipc_utils.c include/ipc_utils.h include/common.h
 	$(CC) $(CFLAGS) -c src/ipc_utils.c -o ipc_utils.o
 
-warehouse.o: src/warehouse.c include/warehouse.h include/common.h
+warehouse.o: src/warehouse.c include/warehouse.h include/common.h include/ipc_utils.h
 	$(CC) $(CFLAGS) -c src/warehouse.c -o warehouse.o
 
 belt.o: src/belt.c include/belt.h include/common.h
@@ -54,8 +54,8 @@ kierowca: kierowca.o ipc_utils.o belt.o
 kierowca.o: src/kierowca.c include/common.h include/ipc_utils.h include/belt.h
 	$(CC) $(CFLAGS) -c src/kierowca.c -o kierowca.o
 
-test_warehouse: tests/test_warehouse.c warehouse.o include/warehouse.h include/common.h
-	$(CC) $(CFLAGS) tests/test_warehouse.c warehouse.o -o test_warehouse
+test_warehouse: tests/test_warehouse.c warehouse.o ipc_utils.o include/warehouse.h include/common.h
+	$(CC) $(CFLAGS) tests/test_warehouse.c warehouse.o ipc_utils.o -o test_warehouse
 
 clean:
 	rm -f *.o main dyrektor dostawca pracownik kierowca test_shm test_sem test_belt test_warehouse *.log

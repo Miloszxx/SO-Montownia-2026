@@ -7,5 +7,6 @@ bool can_assemble(const FactoryState *state, int station_id);
 int take_components(FactoryState *state, int station_id);
 int calculate_missing_units(const FactoryState *state, int station_id);
 bool can_accept_delivery(const FactoryState *state, int part_type);
+int notify_waiting_suppliers(FactoryState *state, int semid);
 
 #endif
