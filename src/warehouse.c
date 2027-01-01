@@ -92,3 +92,45 @@ int calculate_missing_units(const FactoryState *state, int station_id)
 
     return missing;
 }
+
+bool can_accept_delivery(const FactoryState *state, int part_type)
+{
+    FactoryState temp = *state;
+
+ 
+    switch (part_type)
+    {
+    case 1:
+        temp.count_p1++;
+        break;
+
+    case 2:
+        temp.count_p2++;
+        break;
+
+    case 3:
+        temp.count_p3++;
+        break;
+
+    case 4:
+        temp.count_p4++;
+        break;
+
+    default:
+        return false;
+    }
+
+    temp.mag_used_units = calculate_warehouse_usage(&temp);
+
+    int free_space = temp.cap_P - temp.mag_used_units;
+
+    if (free_space < 0)
+    {
+        return false;
+    }
+
+    int needed_s1 = calculate_missing_units(&temp, 1);
+    int needed_s2 = calculate_missing_units(&temp, 2);
+
+    return needed_s1 <= free_space || needed_s2 <= free_space;
+}
