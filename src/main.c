@@ -82,7 +82,6 @@ static int finish_stage(FactoryState *state, int semid, bool production)
     {
         state->production_finished = true;
 
-
         result = semaphore_operation(semid, SEM_BELT_ITEMS, 1);
     }
     else
@@ -126,7 +125,6 @@ static int run_processes(FactoryState *state, int shmid, int semid)
     int workers_left = WORKER_COUNT;
     int drivers_left = state->trucks_N;
 
-
     for (int i = 0; i < SUPPLIER_COUNT; i++)
     {
         suppliers[i] = start_child("./dostawca", shm, sem, i + 1);
@@ -134,7 +132,6 @@ static int run_processes(FactoryState *state, int shmid, int semid)
         if (suppliers[i] == -1)
             return -1;
     }
-
 
     for (int i = 0; i < WORKER_COUNT; i++)
     {
@@ -144,13 +141,11 @@ static int run_processes(FactoryState *state, int shmid, int semid)
             return -1;
     }
 
-
     for (int i = 0; i < drivers_left; i++)
     {
         if (start_child("./kierowca", shm, sem, i + 1) == -1)
             return -1;
     }
-
 
     while (suppliers_left || workers_left || drivers_left)
     {
@@ -171,7 +166,6 @@ static int run_processes(FactoryState *state, int shmid, int semid)
             fprintf(stderr, "Blad procesu PID %ld.\n", (long)pid);
             return -1;
         }
-
 
         bool driver = true;
 
@@ -223,8 +217,6 @@ int main(int argc, char *argv[])
     if (P == -1 || K == -1 || M == -1 || L == -1 || N == -1)
         return EXIT_FAILURE;
 
-
-
     int min_space = DELIVERY_COUNT * (MASS_P1 + MASS_P2 + MASS_P3 + MASS_P4);
 
     if (P < min_space || P > 32767)
@@ -266,7 +258,6 @@ int main(int argc, char *argv[])
         return EXIT_FAILURE;
     }
 
-
     key_t shm_key = generate_key(PROJ_ID_SHM);
 
     if (shm_key == -1)
@@ -276,7 +267,6 @@ int main(int argc, char *argv[])
 
     if (sem_key == -1)
         return EXIT_FAILURE;
-
 
     int shmid = create_shared_memory(shm_key);
 
@@ -297,7 +287,6 @@ int main(int argc, char *argv[])
     state->truck_L = L;
     state->trucks_N = N;
 
-
     int semid = create_semaphores(sem_key);
 
     if (semid == -1)
@@ -307,7 +296,6 @@ int main(int argc, char *argv[])
         return EXIT_FAILURE;
     }
 
-
     if (set_semaphore_value(semid, SEM_MUTEX, 1) == -1 ||
         set_semaphore_value(semid, SEM_MAG_SPACE, P) == -1 ||
         set_semaphore_value(semid, SEM_S1_READY, 0) == -1 ||
@@ -315,12 +303,15 @@ int main(int argc, char *argv[])
         set_semaphore_value(semid, SEM_BELT_SPACE, K) == -1 ||
         set_semaphore_value(semid, SEM_BELT_MASS, M) == -1 ||
         set_semaphore_value(semid, SEM_BELT_ITEMS, 0) == -1 ||
-        set_semaphore_value(semid, SEM_RAMP, 1) == -1)
+        set_semaphore_value(semid, SEM_RAMP, 1) == -1 ||
+        set_semaphore_value(semid, SEM_P1_READY, 0) == -1 ||
+        set_semaphore_value(semid, SEM_P2_READY, 0) == -1 ||
+        set_semaphore_value(semid, SEM_P3_READY, 0) == -1 ||
+        set_semaphore_value(semid, SEM_P4_READY, 0) == -1)
     {
         cleanup_resources(semid, shmid, state);
         return EXIT_FAILURE;
     }
-
     printf("=== MONTOWNIA ===\n");
     printf("Pojemnosc magazynu: %d\n", state->cap_P);
     printf("Pojemnosc tasmy: %d sztuk\n", state->belt_K);
@@ -335,11 +326,9 @@ int main(int argc, char *argv[])
         return EXIT_FAILURE;
     }
 
-
     if (run_processes(state, shmid, semid) == -1)
     {
         cleanup_resources(semid, shmid, state);
-
 
         for (;;)
         {
@@ -366,7 +355,6 @@ int main(int argc, char *argv[])
         result = EXIT_FAILURE;
     }
 
-
     printf("\n=== STAN MAGAZYNU ===\n");
     printf("P1: %d sztuk\n", state->count_p1);
     printf("P2: %d sztuk\n", state->count_p2);
@@ -380,7 +368,6 @@ int main(int argc, char *argv[])
     printf("Indeks HEAD: %d\n", state->belt_head);
     printf("Indeks TAIL: %d\n", state->belt_tail);
     printf("Lacznie wyprodukowano: %d\n", state->total_produced);
-
 
     if (cleanup_resources(semid, shmid, state) == -1)
         return EXIT_FAILURE;

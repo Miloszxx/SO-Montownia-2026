@@ -24,7 +24,7 @@
 #define PROJ_ID_SHM 10
 #define PROJ_ID_SEM 20
 
-//tymczas
+// tymczas
 #define DELIVERY_COUNT 3
 #define MAX_DELIVERY_DELAY 3
 
@@ -38,6 +38,10 @@ enum SemIndex
     SEM_BELT_MASS,
     SEM_BELT_ITEMS,
     SEM_RAMP,
+    SEM_P1_READY,
+    SEM_P2_READY,
+    SEM_P3_READY,
+    SEM_P4_READY,
     SEM_COUNT
 };
 
@@ -76,10 +80,13 @@ typedef struct
     bool s1_waiting;
     bool s2_waiting;
     bool deliveries_finished;
-    
+
     bool production_finished;
 
     int total_produced;
+
+    bool supplier_waiting[SUPPLIER_COUNT];
+
 } FactoryState;
 
 #endif
