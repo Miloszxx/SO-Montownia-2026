@@ -297,7 +297,6 @@ int main(int argc, char *argv[])
     }
 
     if (set_semaphore_value(semid, SEM_MUTEX, 1) == -1 ||
-        set_semaphore_value(semid, SEM_MAG_SPACE, P) == -1 ||
         set_semaphore_value(semid, SEM_S1_READY, 0) == -1 ||
         set_semaphore_value(semid, SEM_S2_READY, 0) == -1 ||
         set_semaphore_value(semid, SEM_BELT_SPACE, K) == -1 ||

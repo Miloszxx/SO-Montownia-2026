@@ -57,7 +57,7 @@ int main(int argc, char *argv[])
 
         if (mass > 0)
         {
-            if (semaphore_operation(semid, SEM_MAG_SPACE, mass) == -1)
+            if (notify_waiting_suppliers(state, semid) == -1)
             {
                 result = EXIT_FAILURE;
             }
