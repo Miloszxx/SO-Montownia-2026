@@ -58,3 +58,37 @@ int take_components(FactoryState *state, int station_id)
 
     return mass;
 }
+
+int calculate_missing_units(const FactoryState *state, int station_id)
+{
+    int missing = 0;
+
+    if (station_id == 1)
+    {
+        if (state->count_p1 == 0)
+            missing += MASS_P1;
+
+        if (state->count_p2 == 0)
+            missing += MASS_P2;
+
+        if (state->count_p3 == 0)
+            missing += MASS_P3;
+    }
+    else if (station_id == 2)
+    {
+        if (state->count_p2 == 0)
+            missing += MASS_P2;
+
+        if (state->count_p3 == 0)
+            missing += MASS_P3;
+
+        if (state->count_p4 == 0)
+            missing += MASS_P4;
+    }
+    else
+    {
+        return -1;
+    }
+
+    return missing;
+}
