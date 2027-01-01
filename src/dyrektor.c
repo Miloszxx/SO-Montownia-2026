@@ -11,10 +11,10 @@ static int close_warehouse(FactoryState *state, int semid)
         return -1;
     }
 
-    //zamkniecie magazynu
+    // zamkniecie magazynu
     state->stop_warehouse = true;
 
-    //obudzenie dostawcow
+    // obudzenie dostawcow
     int result = notify_waiting_suppliers(state, semid);
 
     if (semaphore_operation(semid, SEM_MUTEX, +1) == -1)
@@ -56,7 +56,7 @@ int main(int argc, char *argv[])
     printf("Dyrektor | PID: %ld | Wpisz 1 i nacisnij Enter, aby zamknac magazyn.\n",
            (long)getpid());
 
-    //oczekiwanie na polecenia
+    // oczekiwanie na polecenia
     while (1)
     {
         if (fflush(stdout) == EOF)
@@ -73,6 +73,10 @@ int main(int argc, char *argv[])
             if (!feof(stdin))
             {
                 perror("getline");
+                result = EXIT_FAILURE;
+            }
+            else if (!closed && close_warehouse(state, semid) == -1)
+            {
                 result = EXIT_FAILURE;
             }
 

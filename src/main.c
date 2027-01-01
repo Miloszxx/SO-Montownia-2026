@@ -31,7 +31,7 @@ int parse_positive_int(const char *text, const char *name)
     return (int)value;
 }
 
-//sprzatanie zasobow ipc
+// sprzatanie zasobow ipc
 int cleanup_resources(int semid, int shmid, FactoryState *state)
 {
     int result = 0;
@@ -48,7 +48,7 @@ int cleanup_resources(int semid, int shmid, FactoryState *state)
     return result;
 }
 
-//uruchamianie procesu potomnego
+// uruchamianie procesu potomnego
 static pid_t start_child(const char *path, const char *shm, const char *sem, int id)
 {
     pid_t pid = fork();
@@ -65,7 +65,7 @@ static pid_t start_child(const char *path, const char *shm, const char *sem, int
 
         snprintf(number, sizeof(number), "%d", id);
 
-        //dyrektor nie potrzebuje numeru
+        // dyrektor nie potrzebuje numeru
         if (id == 0)
         {
             execl(path, path, shm, sem, (char *)NULL);
@@ -82,7 +82,7 @@ static pid_t start_child(const char *path, const char *shm, const char *sem, int
     return pid;
 }
 
-//zakonczenie dostaw lub produkcji
+// zakonczenie dostaw lub produkcji
 static int finish_stage(FactoryState *state, int semid, bool production)
 {
     if (semaphore_operation(semid, SEM_MUTEX, -1) == -1)
@@ -94,14 +94,14 @@ static int finish_stage(FactoryState *state, int semid, bool production)
     {
         state->production_finished = true;
 
-        //obudzenie kierowcy
+        // obudzenie kierowcy
         result = semaphore_operation(semid, SEM_BELT_ITEMS, 1);
     }
     else
     {
         state->deliveries_finished = true;
 
-        //obudzenie pracownikow
+        // obudzenie pracownikow
         if (state->s1_waiting)
         {
             if (semaphore_operation(semid, SEM_S1_READY, 1) == -1)
@@ -125,7 +125,7 @@ static int finish_stage(FactoryState *state, int semid, bool production)
     return result;
 }
 
-//zakonczenie procesu dyrektora
+// zakonczenie procesu dyrektora
 static int stop_director(pid_t pid)
 {
     if (kill(pid, SIGTERM) == -1 && errno != ESRCH)
@@ -177,7 +177,7 @@ static int run_processes(FactoryState *state, int shmid, int semid, pid_t *direc
     int workers_left = WORKER_COUNT;
     int drivers_left = state->trucks_N;
 
-    //uruchomienie dostawcow
+    // uruchomienie dostawcow
     for (int i = 0; i < SUPPLIER_COUNT; i++)
     {
         suppliers[i] = start_child("./dostawca", shm, sem, i + 1);
@@ -186,7 +186,7 @@ static int run_processes(FactoryState *state, int shmid, int semid, pid_t *direc
             return -1;
     }
 
-    //uruchomienie pracownikow
+    // uruchomienie pracownikow
     for (int i = 0; i < WORKER_COUNT; i++)
     {
         workers[i] = start_child("./pracownik", shm, sem, i + 1);
@@ -195,14 +195,14 @@ static int run_processes(FactoryState *state, int shmid, int semid, pid_t *direc
             return -1;
     }
 
-    //uruchomienie kierowcow
+    // uruchomienie kierowcow
     for (int i = 0; i < drivers_left; i++)
     {
         if (start_child("./kierowca", shm, sem, i + 1) == -1)
             return -1;
     }
 
-    //uruchomienie dyrektora
+    // uruchomienie dyrektora
     *director = start_child("./dyrektor", shm, sem, 0);
 
     if (*director == -1)
@@ -210,7 +210,7 @@ static int run_processes(FactoryState *state, int shmid, int semid, pid_t *direc
         return -1;
     }
 
-    //oczekiwanie na zakonczenie procesow
+    // oczekiwanie na zakonczenie procesow
     while (suppliers_left || workers_left || drivers_left)
     {
         int status;
@@ -238,7 +238,7 @@ static int run_processes(FactoryState *state, int shmid, int semid, pid_t *direc
             return -1;
         }
 
-        //dyrektor nie jest kierowca
+        // dyrektor nie jest kierowca
         if (is_director)
         {
             continue;
@@ -246,7 +246,7 @@ static int run_processes(FactoryState *state, int shmid, int semid, pid_t *direc
 
         bool driver = true;
 
-        //sprawdzenie dostawcow
+        // sprawdzenie dostawcow
         for (int i = 0; i < SUPPLIER_COUNT; i++)
         {
             if (pid == suppliers[i])
@@ -259,7 +259,7 @@ static int run_processes(FactoryState *state, int shmid, int semid, pid_t *direc
             }
         }
 
-        //sprawdzenie pracownikow
+        // sprawdzenie pracownikow
         for (int i = 0; i < WORKER_COUNT; i++)
         {
             if (pid == workers[i])
@@ -287,7 +287,7 @@ int main(int argc, char *argv[])
         return EXIT_FAILURE;
     }
 
-    //walidacja parametrow
+    // walidacja parametrow
     int P = parse_positive_int(argv[1], "P");
     int K = parse_positive_int(argv[2], "K");
     int M = parse_positive_int(argv[3], "M");
@@ -297,11 +297,11 @@ int main(int argc, char *argv[])
     if (P == -1 || K == -1 || M == -1 || L == -1 || N == -1)
         return EXIT_FAILURE;
 
-    int min_space = DELIVERY_COUNT * (MASS_P1 + MASS_P2 + MASS_P3 + MASS_P4);
+    int min_space = MASS_S2;
 
     if (P < min_space || P > 32767)
     {
-        fprintf(stderr, "Blad: test wymaga pojemnosci magazynu od %d do 32767.\n", min_space);
+        fprintf(stderr, "Blad: Montownia wymaga pojemnosci magazynu od %d do 32767.\n", min_space);
         return EXIT_FAILURE;
     }
 
@@ -323,7 +323,7 @@ int main(int argc, char *argv[])
         return EXIT_FAILURE;
     }
 
-    //sprawdzenie limitu procesow
+    // sprawdzenie limitu procesow
     struct rlimit limit;
 
     if (getrlimit(RLIMIT_NPROC, &limit) == -1)
@@ -339,7 +339,7 @@ int main(int argc, char *argv[])
         return EXIT_FAILURE;
     }
 
-    //generowanie kluczy ipc
+    // generowanie kluczy ipc
     key_t shm_key = generate_key(PROJ_ID_SHM);
 
     if (shm_key == -1)
@@ -350,7 +350,7 @@ int main(int argc, char *argv[])
     if (sem_key == -1)
         return EXIT_FAILURE;
 
-    //tworzenie pamieci wspoldzielonej
+    // tworzenie pamieci wspoldzielonej
     int shmid = create_shared_memory(shm_key);
 
     if (shmid == -1)
@@ -370,7 +370,7 @@ int main(int argc, char *argv[])
     state->truck_L = L;
     state->trucks_N = N;
 
-    //tworzenie semaforow
+    // tworzenie semaforow
     int semid = create_semaphores(sem_key);
 
     if (semid == -1)
@@ -380,7 +380,7 @@ int main(int argc, char *argv[])
         return EXIT_FAILURE;
     }
 
-    //inicjalizacja semaforow
+    // inicjalizacja semaforow
     if (set_semaphore_value(semid, SEM_MUTEX, 1) == -1 ||
         set_semaphore_value(semid, SEM_S1_READY, 0) == -1 ||
         set_semaphore_value(semid, SEM_S2_READY, 0) == -1 ||
@@ -411,12 +411,12 @@ int main(int argc, char *argv[])
         return EXIT_FAILURE;
     }
 
-    //uruchomienie symulacji
+    // uruchomienie symulacji
     pid_t director = -1;
 
     int run_result = run_processes(state, shmid, semid, &director);
 
-    //zakonczenie dyrektora
+    // zakonczenie dyrektora
     if (director > 0 && stop_director(director) == -1)
     {
         run_result = -1;
@@ -426,7 +426,7 @@ int main(int argc, char *argv[])
     {
         cleanup_resources(semid, shmid, state);
 
-        //odebranie pozostalych procesow potomnych
+        // odebranie pozostalych procesow potomnych
         for (;;)
         {
             if (waitpid(-1, NULL, 0) > 0)
@@ -452,7 +452,7 @@ int main(int argc, char *argv[])
         result = EXIT_FAILURE;
     }
 
-    //podsumowanie symulacji
+    // podsumowanie symulacji
     printf("\n=== STAN MAGAZYNU ===\n");
     printf("P1: %d sztuk\n", state->count_p1);
     printf("P2: %d sztuk\n", state->count_p2);

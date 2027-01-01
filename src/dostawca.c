@@ -74,7 +74,7 @@ int main(int argc, char *argv[])
 
     int result = EXIT_SUCCESS;
 
-    for (int i = 0; i < DELIVERY_COUNT; i++)
+    while(1)
     {
         // losowanie czasu dostawy
         int delay = rand() % MAX_DELIVERY_DELAY + 1;
