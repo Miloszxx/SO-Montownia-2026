@@ -52,6 +52,21 @@ int main(int argc, char *argv[])
             result = EXIT_FAILURE;
             break;
         }
+        //sprawdzenie polecenia dyrektora
+        bool stop = (station_id == 1) ? state->stop_s1 : state->stop_s2;
+
+        if (stop)
+        {
+            printf("Pracownik S%d: koniec pracy na polecenie dyrektora.\n",
+                   station_id);
+
+            if (semaphore_operation(semid, SEM_MUTEX, +1) == -1)
+            {
+                result = EXIT_FAILURE;
+            }
+
+            break;
+        }
 
         int mass = take_components(state, station_id);
 

@@ -4,6 +4,7 @@
 #include "ipc_utils.h"
 #include "warehouse.h"
 
+//zamkniecie magazynu
 static int close_warehouse(FactoryState *state, int semid)
 {
     if (semaphore_operation(semid, SEM_MUTEX, -1) == -1)
@@ -11,11 +12,63 @@ static int close_warehouse(FactoryState *state, int semid)
         return -1;
     }
 
-    // zamkniecie magazynu
     state->stop_warehouse = true;
 
-    // obudzenie dostawcow
     int result = notify_waiting_suppliers(state, semid);
+
+    if (semaphore_operation(semid, SEM_MUTEX, +1) == -1)
+    {
+        return -1;
+    }
+
+    return result;
+}
+
+//zakonczenie pracy stanowisk
+static int stop_stations(FactoryState *state, int semid, int station)
+{
+    if (semaphore_operation(semid, SEM_MUTEX, -1) == -1)
+    {
+        return -1;
+    }
+
+    int result = 0;
+
+    //zatrzymanie stanowiska s1
+    if (station == 0 || station == 1)
+    {
+        state->stop_s1 = true;
+
+        if (state->s1_waiting)
+        {
+            if (semaphore_operation(semid, SEM_S1_READY, +1) == -1)
+            {
+                result = -1;
+            }
+            else
+            {
+                state->s1_waiting = false;
+            }
+        }
+    }
+
+    //zatrzymanie stanowiska s2
+    if (station == 0 || station == 2)
+    {
+        state->stop_s2 = true;
+
+        if (state->s2_waiting)
+        {
+            if (semaphore_operation(semid, SEM_S2_READY, +1) == -1)
+            {
+                result = -1;
+            }
+            else
+            {
+                state->s2_waiting = false;
+            }
+        }
+    }
 
     if (semaphore_operation(semid, SEM_MUTEX, +1) == -1)
     {
@@ -53,10 +106,13 @@ int main(int argc, char *argv[])
     size_t size = 0;
     bool closed = false;
 
-    printf("Dyrektor | PID: %ld | Wpisz 1 i nacisnij Enter, aby zamknac magazyn.\n",
-           (long)getpid());
+    printf("Dyrektor | PID: %ld\n", (long)getpid());
+    printf("1 - zamkniecie magazynu\n");
+    printf("2 - zatrzymanie obu stanowisk\n");
+    printf("5 1 - zatrzymanie stanowiska S1\n");
+    printf("5 2 - zatrzymanie stanowiska S2\n");
 
-    // oczekiwanie na polecenia
+    //oczekiwanie na polecenia
     while (1)
     {
         if (fflush(stdout) == EOF)
@@ -88,9 +144,48 @@ int main(int argc, char *argv[])
             length--;
         }
 
+        int station = -1;
+
+        //polecenie 2
+        if (length == 1 && command[0] == '2')
+        {
+            station = 0;
+        }
+
+        //polecenie 5
+        else if (length == 3 && command[0] == '5' &&
+                 command[1] == ' ' &&
+                 (command[2] == '1' || command[2] == '2'))
+        {
+            station = command[2] - '0';
+        }
+
+        //zakonczenie pracy stanowisk
+        if (station != -1)
+        {
+            if (stop_stations(state, semid, station) == -1)
+            {
+                result = EXIT_FAILURE;
+                break;
+            }
+
+            if (station == 0)
+            {
+                printf("Dyrektor: zatrzymano pobieranie czesci na S1 i S2.\n");
+            }
+            else
+            {
+                printf("Dyrektor: zatrzymano pobieranie czesci na S%d.\n",
+                       station);
+            }
+
+            continue;
+        }
+
+        //polecenie 1
         if (length != 1 || command[0] != '1')
         {
-            fprintf(stderr, "Dyrektor: nieprawidlowe polecenie. Wpisz 1.\n");
+            fprintf(stderr, "Dyrektor: wpisz 1, 2, 5 1 lub 5 2.\n");
             continue;
         }
 
