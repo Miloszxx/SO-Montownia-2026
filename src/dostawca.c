@@ -31,7 +31,7 @@ int main(int argc, char *argv[])
     printf("Dostawca PID: %ld | SHMID: %s | SEMID: %s\n",
            (long)getpid(), argv[1], argv[2]);
 
-    //podlaczenie pamieci dzielonej
+    // podlaczenie pamieci dzielonej
     FactoryState *state = attach_shared_memory(shmid);
 
     if (state == NULL)
@@ -41,11 +41,11 @@ int main(int argc, char *argv[])
 
     printf("Dostawca odczytal pojemnosc magazynu: %d\n", state->cap_P);
 
-    //wybor semafora dostawcy
+    // wybor semafora dostawcy
     int ready_sem = SEM_P1_READY + (part_type - 1);
     int *part_count;
 
-    //wybor licznika podzespolu
+    // wybor licznika podzespolu
     switch (part_type)
     {
     case 1:
@@ -76,7 +76,7 @@ int main(int argc, char *argv[])
 
     for (int i = 0; i < DELIVERY_COUNT; i++)
     {
-        //losowanie czasu dostawy
+        // losowanie czasu dostawy
         int delay = rand() % MAX_DELIVERY_DELAY + 1;
 
         printf("Dostawca P%d: kolejna dostawa za %d s.\n",
@@ -84,22 +84,22 @@ int main(int argc, char *argv[])
 
         sleep(delay);
 
-        //ochrona magazynu
+        // ochrona magazynu
         if (semaphore_operation(semid, SEM_MUTEX, -1) == -1)
         {
             result = EXIT_FAILURE;
             break;
         }
 
-        //oczekiwanie na mozliwosc dostawy
-        while (!can_accept_delivery(state, part_type))
+        // oczekiwanie na mozliwosc dostawy
+        while (!state->stop_warehouse && !can_accept_delivery(state, part_type))
         {
             state->supplier_waiting[part_type - 1] = true;
 
             printf("Dostawca P%d: czekam na mozliwosc dostawy.\n",
                    part_type);
 
-            //zwolnienie mutexu i oczekiwanie na powiadomienie
+            // zwolnienie mutexu i oczekiwanie na powiadomienie
             if (semaphore_operation(semid, SEM_MUTEX, +1) == -1 ||
                 semaphore_operation(semid, ready_sem, -1) == -1 ||
                 semaphore_operation(semid, SEM_MUTEX, -1) == -1)
@@ -114,7 +114,19 @@ int main(int argc, char *argv[])
             break;
         }
 
-        //dostarczenie podzespolu
+        // zamkniecie magazynu
+        if (state->stop_warehouse)
+        {
+            if (semaphore_operation(semid, SEM_MUTEX, +1) == -1)
+                result = EXIT_FAILURE;
+
+            printf("Dostawca P%d: koniec pracy magazynu.\n",
+                   part_type);
+
+            break;
+        }
+
+        // dostarczenie podzespolu
         (*part_count)++;
 
         state->mag_used_units = calculate_warehouse_usage(state);
@@ -122,7 +134,7 @@ int main(int argc, char *argv[])
         printf("Dostawca P%d: dostarczono 1 sztuke. Zajetosc magazynu: %d/%d\n",
                part_type, state->mag_used_units, state->cap_P);
 
-        //powiadomienie stanowiska s1
+        // powiadomienie stanowiska s1
         if (state->s1_waiting && can_assemble(state, 1))
         {
             if (semaphore_operation(semid, SEM_S1_READY, +1) == -1)
@@ -138,7 +150,7 @@ int main(int argc, char *argv[])
             }
         }
 
-        //powiadomienie stanowiska s2
+        // powiadomienie stanowiska s2
         if (state->s2_waiting && can_assemble(state, 2))
         {
             if (semaphore_operation(semid, SEM_S2_READY, +1) == -1)
@@ -154,7 +166,7 @@ int main(int argc, char *argv[])
             }
         }
 
-        //zwolnienie mutexu
+        // zwolnienie mutexu
         if (semaphore_operation(semid, SEM_MUTEX, +1) == -1)
         {
             result = EXIT_FAILURE;
@@ -167,7 +179,7 @@ int main(int argc, char *argv[])
         }
     }
 
-    //odlaczenie pamieci
+    // odlaczenie pamieci
     if (detach_shared_memory(state) == -1)
     {
         return EXIT_FAILURE;

@@ -98,7 +98,6 @@ bool can_accept_delivery(const FactoryState *state, int part_type)
 {
     FactoryState temp = *state;
 
- 
     switch (part_type)
     {
     case 1:
@@ -145,7 +144,7 @@ int notify_waiting_suppliers(FactoryState *state, int semid)
 
         int part_type = i + 1;
 
-        if (!can_accept_delivery(state, part_type))
+        if (!state->stop_warehouse && !can_accept_delivery(state, part_type))
             continue;
 
         int ready_sem = SEM_P1_READY + i;
