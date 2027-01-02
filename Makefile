@@ -1,7 +1,7 @@
 CC = gcc
 CFLAGS = -Wall -Wextra -pedantic -std=c11 -D_POSIX_C_SOURCE=200809L -Iinclude
 
-all: main dyrektor dostawca pracownik kierowca test_shm test_sem test_belt test_warehouse
+all: main dyrektor dostawca pracownik kierowca test_shm test_sem test_belt test_warehouse test_storage
 
 main: main.o ipc_utils.o warehouse.o
 	$(CC) main.o ipc_utils.o warehouse.o -o main
@@ -63,7 +63,14 @@ dyrektor: dyrektor.o ipc_utils.o warehouse.o
 dyrektor.o: src/dyrektor.c include/common.h include/ipc_utils.h include/warehouse.h
 	$(CC) $(CFLAGS) -c src/dyrektor.c -o dyrektor.o
 
+storage.o: src/storage.c include/storage.h include/common.h include/warehouse.h
+	$(CC) $(CFLAGS) -c src/storage.c -o storage.o
+
+test_storage: tests/test_storage.c storage.o warehouse.o ipc_utils.o include/storage.h include/common.h
+	$(CC) $(CFLAGS) tests/test_storage.c storage.o warehouse.o ipc_utils.o -o test_storage
+
 clean:
-	rm -f *.o main dyrektor dostawca pracownik kierowca test_shm test_sem test_belt test_warehouse *.log
+	rm -f *.o main dyrektor dostawca pracownik kierowca test_shm test_sem test_belt test_warehouse test_storage *.log
+
 
 .PHONY: all clean
