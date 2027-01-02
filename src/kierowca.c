@@ -75,8 +75,26 @@ int main(int argc, char *argv[])
                 break;
             }
 
+            // odjazd na polecenie dyrektora
+            if (state->force_truck_leave)
+            {
+                state->force_truck_leave = false;
+                state->partial_truck = 0;
+
+                printf("Kierowca %d: odjazd na polecenie dyrektora.\n",
+                       truck_id);
+
+                if (semaphore_operation(semid, SEM_MUTEX, +1) == -1)
+                {
+                    result = EXIT_FAILURE;
+                }
+
+                break;
+            }
+
             if (state->production_finished && state->belt_count == 0)
             {
+                state->partial_truck = 0;
                 printf("Kierowca %d: koniec produkcji i pusta tasma.\n",
                        truck_id);
 
@@ -95,6 +113,9 @@ int main(int argc, char *argv[])
 
             if (take_from_belt(state, &product))
             {
+                // informacja o czesciowym zaladunku
+                state->partial_truck = (loaded < state->truck_L) ? truck_id : 0;
+
                 loaded++;
 
                 printf("Kierowca %d: zaladowano produkt S%d o masie %d. Ladunek: %d/%d\n",
@@ -124,31 +145,42 @@ int main(int argc, char *argv[])
             }
         }
 
+        unsigned int travel_time = 0;
+
+        // przygotowanie do odjazdu
+        if (loaded > 0 && result == EXIT_SUCCESS)
+        {
+            travel_time = rand() % MAX_TRAVEL_TIME + 1;
+
+            printf("Kierowca %d: odjazd z ladunkiem %d/%d. Czas trasy: %u s.\n",
+                   truck_id, loaded, state->truck_L, travel_time);
+
+            if (fflush(stdout) == EOF)
+            {
+                perror("fflush");
+                result = EXIT_FAILURE;
+            }
+        }
+
+        //zwolnienie rampy
         if (semaphore_operation(semid, SEM_RAMP, +1) == -1)
         {
             result = EXIT_FAILURE;
         }
 
-        if (loaded > 0 && result == EXIT_SUCCESS)
-        {
-            unsigned int travel_time = rand() % MAX_TRAVEL_TIME + 1;
-
-            printf("Kierowca %d: odjazd z ladunkiem %d/%d. Czas trasy: %u s.\n",
-                   truck_id, loaded, state->truck_L, travel_time);
-
-            if (simulation_sleep(travel_time, state->tick_ms) == -1)
-            {
-                result = EXIT_FAILURE;
-                break;
-            }
-
-            printf("Kierowca %d: powrot do montowni.\n", truck_id);
-        }
-
-        else
+        if (loaded == 0 || result == EXIT_FAILURE)
         {
             break;
         }
+
+        // transport produktow
+        if (simulation_sleep(travel_time, state->tick_ms) == -1)
+        {
+            result = EXIT_FAILURE;
+            break;
+        }
+
+        printf("Kierowca %d: powrot do montowni.\n", truck_id);
 
         if (semaphore_operation(semid, SEM_MUTEX, -1) == -1)
         {

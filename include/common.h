@@ -56,7 +56,7 @@ typedef struct
 
     int truck_L;
     int trucks_N;
-    
+
     int tick_ms;
 
     int count_p1;
@@ -74,6 +74,8 @@ typedef struct
     bool stop_warehouse;
     bool stop_s1;
     bool stop_s2;
+
+    int partial_truck;
     bool force_truck_leave;
 
     bool s1_waiting;
