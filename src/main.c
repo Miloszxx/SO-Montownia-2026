@@ -9,6 +9,7 @@
 #include <signal.h>
 #include "common.h"
 #include "ipc_utils.h"
+#include "storage.h"
 
 int parse_positive_int(const char *text, const char *name)
 {
@@ -386,6 +387,24 @@ int main(int argc, char *argv[])
     state->trucks_N = N;
     state->tick_ms = tick_ms;
 
+    // odtworzenie stanu magazynu
+    int loaded = load_warehouse(state);
+
+    if (loaded == -1)
+    {
+        detach_shared_memory(state);
+        remove_shared_memory(shmid);
+        return EXIT_FAILURE;
+    }
+
+    if (loaded == 1)
+    {
+        printf("Odtworzono magazyn: P1=%d P2=%d P3=%d P4=%d | %d/%d\n",
+               state->count_p1, state->count_p2,
+               state->count_p3, state->count_p4,
+               state->mag_used_units, state->cap_P);
+    }
+
     // tworzenie semaforow
     int semid = create_semaphores(sem_key);
 
@@ -483,6 +502,19 @@ int main(int argc, char *argv[])
     printf("Indeks HEAD: %d\n", state->belt_head);
     printf("Indeks TAIL: %d\n", state->belt_tail);
     printf("Lacznie wyprodukowano: %d\n", state->total_produced);
+
+    // zapis magazynu na polecenie dyrektora
+    if (state->save_requested && result == EXIT_SUCCESS)
+    {
+        if (save_warehouse(state) == -1)
+        {
+            result = EXIT_FAILURE;
+        }
+        else
+        {
+            printf("Zapisano stan magazynu do %s.\n", WAREHOUSE_FILE);
+        }
+    }
 
     if (cleanup_resources(semid, shmid, state) == -1)
         return EXIT_FAILURE;

@@ -74,6 +74,7 @@ typedef struct
     bool stop_warehouse;
     bool stop_s1;
     bool stop_s2;
+    bool save_requested;
 
     int partial_truck;
     bool force_truck_leave;

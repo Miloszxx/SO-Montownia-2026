@@ -3,10 +3,10 @@ CFLAGS = -Wall -Wextra -pedantic -std=c11 -D_POSIX_C_SOURCE=200809L -Iinclude
 
 all: main dyrektor dostawca pracownik kierowca test_shm test_sem test_belt test_warehouse test_storage
 
-main: main.o ipc_utils.o warehouse.o
-	$(CC) main.o ipc_utils.o warehouse.o -o main
+main: main.o ipc_utils.o warehouse.o storage.o
+	$(CC) main.o ipc_utils.o warehouse.o storage.o -o main
 
-main.o: src/main.c include/common.h include/ipc_utils.h
+main.o: src/main.c include/common.h include/ipc_utils.h include/storage.h
 	$(CC) $(CFLAGS) -c src/main.c -o main.o
 
 dostawca: dostawca.o ipc_utils.o warehouse.o

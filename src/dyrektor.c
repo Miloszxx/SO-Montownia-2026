@@ -25,7 +25,8 @@ static int close_warehouse(FactoryState *state, int semid)
 }
 
 // zakonczenie pracy stanowisk
-static int stop_stations(FactoryState *state, int semid, int station)
+static int stop_stations(FactoryState *state, int semid,
+                         int station, bool save)
 {
     if (semaphore_operation(semid, SEM_MUTEX, -1) == -1)
     {
@@ -33,6 +34,13 @@ static int stop_stations(FactoryState *state, int semid, int station)
     }
 
     int result = 0;
+
+    // polecenie 3
+    if (save)
+    {
+        state->stop_warehouse = true;
+        state->save_requested = true;
+    }
 
     // zatrzymanie stanowiska s1
     if (station == 0 || station == 1)
@@ -81,12 +89,12 @@ static int stop_stations(FactoryState *state, int semid, int station)
         {
             make_room_for_station(state, 1);
         }
+    }
 
-        // obudzenie dostawcow
-        if (notify_waiting_suppliers(state, semid) == -1)
-        {
-            result = -1;
-        }
+    // obudzenie dostawcow
+    if (notify_waiting_suppliers(state, semid) == -1)
+    {
+        result = -1;
     }
 
     if (semaphore_operation(semid, SEM_MUTEX, +1) == -1)
@@ -171,6 +179,7 @@ int main(int argc, char *argv[])
     printf("Dyrektor | PID: %ld\n", (long)getpid());
     printf("1 - zamkniecie magazynu\n");
     printf("2 - zatrzymanie obu stanowisk\n");
+    printf("3 - zakonczenie pracy i zapis magazynu\n");
     printf("4 - odjazd niepelnej ciezarowki\n");
     printf("5 1 - zatrzymanie stanowiska S1\n");
     printf("5 2 - zatrzymanie stanowiska S2\n");
@@ -209,6 +218,21 @@ int main(int argc, char *argv[])
 
         int station = -1;
 
+        // polecenie 3
+        if (length == 1 && command[0] == '3')
+        {
+            if (stop_stations(state, semid, 0, true) == -1)
+            {
+                result = EXIT_FAILURE;
+            }
+            else
+            {
+                printf("Dyrektor: zatrzymano dostawy i pobieranie czesci. Zlecono zapis.\n");
+            }
+
+            break;
+        }
+
         // polecenie 2
         if (length == 1 && command[0] == '2')
         {
@@ -238,7 +262,7 @@ int main(int argc, char *argv[])
         // zakonczenie pracy stanowisk
         if (station != -1)
         {
-            if (stop_stations(state, semid, station) == -1)
+            if (stop_stations(state, semid, station, false) == -1)
             {
                 result = EXIT_FAILURE;
                 break;
@@ -260,7 +284,7 @@ int main(int argc, char *argv[])
         // polecenie 1
         if (length != 1 || command[0] != '1')
         {
-            fprintf(stderr, "Dyrektor: wpisz 1, 2, 4, 5 1 lub 5 2.\n");
+            fprintf(stderr, "Dyrektor: wpisz 1, 2, 3, 4, 5 1 lub 5 2.\n");
             continue;
         }
 
