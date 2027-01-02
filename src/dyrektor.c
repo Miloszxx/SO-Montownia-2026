@@ -70,6 +70,25 @@ static int stop_stations(FactoryState *state, int semid, int station)
         }
     }
 
+    //zwolnienie miejsca dla aktywnego stanowiska
+    if (!state->stop_warehouse)
+    {
+        if (state->stop_s1 && !state->stop_s2)
+        {
+            make_room_for_station(state, 2);
+        }
+        else if (state->stop_s2 && !state->stop_s1)
+        {
+            make_room_for_station(state, 1);
+        }
+
+        //obudzenie dostawcow
+        if (notify_waiting_suppliers(state, semid) == -1)
+        {
+            result = -1;
+        }
+    }
+
     if (semaphore_operation(semid, SEM_MUTEX, +1) == -1)
     {
         return -1;

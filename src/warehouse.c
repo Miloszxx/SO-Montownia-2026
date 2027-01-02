@@ -96,6 +96,12 @@ int calculate_missing_units(const FactoryState *state, int station_id)
 
 bool can_accept_delivery(const FactoryState *state, int part_type)
 {
+    if (state->stop_warehouse)
+    {
+        return false;
+    }
+
+    //symulacja dostawy
     FactoryState temp = *state;
 
     switch (part_type)
@@ -129,6 +135,27 @@ bool can_accept_delivery(const FactoryState *state, int part_type)
         return false;
     }
 
+    //oba stanowiska zamkniete
+    if (state->stop_s1 && state->stop_s2)
+    {
+        return true;
+    }
+
+    //pracuje tylko s2
+    if (state->stop_s1)
+    {
+        return part_type != 1 &&
+               calculate_missing_units(&temp, 2) <= free_space;
+    }
+
+    //pracuje tylko s1
+    if (state->stop_s2)
+    {
+        return part_type != 4 &&
+               calculate_missing_units(&temp, 1) <= free_space;
+    }
+
+    //oba stanowiska pracuja
     int needed_s1 = calculate_missing_units(&temp, 1);
     int needed_s2 = calculate_missing_units(&temp, 2);
 
@@ -156,4 +183,56 @@ int notify_waiting_suppliers(FactoryState *state, int semid)
     }
 
     return 0;
+}
+
+//zwalnianie miejsca dla aktywnego stanowiska
+void make_room_for_station(FactoryState *state, int station)
+{
+    while (state->cap_P - state->mag_used_units <
+           calculate_missing_units(state, station))
+    {
+        int part;
+
+        //zwrot niepotrzebnych czesci
+        if (station == 1 && state->count_p4 > 0)
+            part = 4;
+        else if (station == 2 && state->count_p1 > 0)
+            part = 1;
+
+        //zwrot nadmiarowych czesci
+        else if (state->count_p2 > 1)
+            part = 2;
+        else if (state->count_p3 > 1)
+            part = 3;
+        else if (station == 1 && state->count_p1 > 1)
+            part = 1;
+        else if (station == 2 && state->count_p4 > 1)
+            part = 4;
+        else
+            break;
+
+        switch (part)
+        {
+        case 1:
+            state->count_p1--;
+            break;
+
+        case 2:
+            state->count_p2--;
+            break;
+
+        case 3:
+            state->count_p3--;
+            break;
+
+        case 4:
+            state->count_p4--;
+            break;
+        }
+
+        state->mag_used_units = calculate_warehouse_usage(state);
+
+        printf("Magazyn: zwrot 1 sztuki P%d. Zajetosc: %d/%d\n",
+               part, state->mag_used_units, state->cap_P);
+    }
 }
