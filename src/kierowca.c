@@ -136,9 +136,10 @@ int main(int argc, char *argv[])
             printf("Kierowca %d: odjazd z ladunkiem %d/%d. Czas trasy: %u s.\n",
                    truck_id, loaded, state->truck_L, travel_time);
 
-            while (travel_time > 0)
+            if (simulation_sleep(travel_time, state->tick_ms) == -1)
             {
-                travel_time = sleep(travel_time);
+                result = EXIT_FAILURE;
+                break;
             }
 
             printf("Kierowca %d: powrot do montowni.\n", truck_id);

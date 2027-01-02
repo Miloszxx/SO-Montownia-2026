@@ -52,7 +52,7 @@ int main(int argc, char *argv[])
             result = EXIT_FAILURE;
             break;
         }
-        //sprawdzenie polecenia dyrektora
+        // sprawdzenie polecenia dyrektora
         bool stop = (station_id == 1) ? state->stop_s1 : state->stop_s2;
 
         if (stop)
@@ -91,7 +91,11 @@ int main(int argc, char *argv[])
                 break;
             }
 
-            sleep(2);
+            if (simulation_sleep(2, state->tick_ms) == -1)
+            {
+                result = EXIT_FAILURE;
+                break;
+            }
 
             printf("Pracownik S%d: zmontowano produkt o masie %d.\n",
                    station_id, mass);

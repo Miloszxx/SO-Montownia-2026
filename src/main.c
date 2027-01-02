@@ -281,9 +281,11 @@ static int run_processes(FactoryState *state, int shmid, int semid, pid_t *direc
 
 int main(int argc, char *argv[])
 {
-    if (argc != 6)
+    if (argc != 6 && argc != 7)
     {
-        fprintf(stderr, "Uzycie: %s <P> <K> <M> <L> <N>\n", argv[0]);
+        fprintf(stderr, "Uzycie: %s <P> <K> <M> <L> <N> [tick_ms]\n",
+                argv[0]);
+
         return EXIT_FAILURE;
     }
 
@@ -293,6 +295,19 @@ int main(int argc, char *argv[])
     int M = parse_positive_int(argv[3], "M");
     int L = parse_positive_int(argv[4], "L");
     int N = parse_positive_int(argv[5], "N");
+
+    int tick_ms = (argc == 7) ? parse_positive_int(argv[6], "tick_ms") : 1000;
+
+    if (tick_ms == -1)
+    {
+        return EXIT_FAILURE;
+    }
+
+    if (tick_ms < 100 || tick_ms > 5000)
+    {
+        fprintf(stderr, "Blad: tick_ms musi wynosic od 100 do 5000.\n");
+        return EXIT_FAILURE;
+    }
 
     if (P == -1 || K == -1 || M == -1 || L == -1 || N == -1)
         return EXIT_FAILURE;
@@ -369,6 +384,7 @@ int main(int argc, char *argv[])
     state->belt_M = M;
     state->truck_L = L;
     state->trucks_N = N;
+    state->tick_ms = tick_ms;
 
     // tworzenie semaforow
     int semid = create_semaphores(sem_key);
@@ -403,6 +419,7 @@ int main(int argc, char *argv[])
     printf("Udzwig tasmy: %d\n", state->belt_M);
     printf("Ladownosc ciezarowki: %d\n", state->truck_L);
     printf("Liczba ciezarowek: %d\n", state->trucks_N);
+    printf("Czas sekundy symulacji: %d ms\n", state->tick_ms);
 
     if (fflush(stdout) == EOF)
     {

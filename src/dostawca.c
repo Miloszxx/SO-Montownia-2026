@@ -74,7 +74,7 @@ int main(int argc, char *argv[])
 
     int result = EXIT_SUCCESS;
 
-    while(1)
+    while (1)
     {
         // losowanie czasu dostawy
         int delay = rand() % MAX_DELIVERY_DELAY + 1;
@@ -82,7 +82,11 @@ int main(int argc, char *argv[])
         printf("Dostawca P%d: kolejna dostawa za %d s.\n",
                part_type, delay);
 
-        sleep(delay);
+        if (simulation_sleep(delay, state->tick_ms) == -1)
+        {
+            result = EXIT_FAILURE;
+            break;
+        }
 
         // ochrona magazynu
         if (semaphore_operation(semid, SEM_MUTEX, -1) == -1)

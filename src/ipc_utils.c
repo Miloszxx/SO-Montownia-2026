@@ -4,6 +4,7 @@
 #include "common.h"
 #include <sys/shm.h>
 #include <limits.h>
+#include <time.h>
 
 union semun
 {
@@ -177,4 +178,26 @@ int parse_ipc_id(const char *text)
     }
 
     return (int)value;
+}
+
+//odmierzanie czasu symulacji
+int simulation_sleep(int seconds, int tick_ms)
+{
+    long ms = (long)seconds * tick_ms;
+
+    struct timespec delay = {
+        ms / 1000,
+        (ms % 1000) * 1000000L
+    };
+
+    while (nanosleep(&delay, &delay) == -1)
+    {
+        if (errno != EINTR)
+        {
+            perror("nanosleep");
+            return -1;
+        }
+    }
+
+    return 0;
 }

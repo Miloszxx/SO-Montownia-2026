@@ -56,6 +56,8 @@ typedef struct
 
     int truck_L;
     int trucks_N;
+    
+    int tick_ms;
 
     int count_p1;
     int count_p2;
